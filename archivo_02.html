@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ARCHIVO_02 // MANSION VELKHORN</title>
+<style>
+/* ============================================================
+   VARIABLES CSS — Estética consola onírica emergente
+   ============================================================ */
+:root {
+  /* Base oscura terminal */
+  --bg-deep: #07070a; --bg-panel: #0c0c12; --bg-elevated: #101018;
+  --fg-primary: #d0d0d8; --fg-muted: #6a6a78; --fg-dim: #3a3a48;
+
+  /* Celeste y rosa pastel */
+  --dream-sky: #7dd3fc; --dream-sky-dim: #38bdf8; --dream-sky-soft: rgba(125,211,252,0.15);
+  --dream-rose: #fbcfe8; --dream-rose-dim: #f472b6; --dream-rose-soft: rgba(251,207,232,0.15);
+
+  /* Tonos ambiente mansión */
+  --wall-color: #1a1424; --wall-dim: #120d1a;
+  --wood-color: #2d1b1a; --wood-dim: #201210;
+  --gold-color: #d4af37; --gold-dim: #8a6d1f;
+
+  /* Estados */
+  --blend: 0.15;
+  --glow-sky: 0 0 20px var(--dream-sky), 0 0 40px rgba(125,211,252,0.3);
+  --glow-rose: 0 0 20px var(--dream-rose), 0 0 40px rgba(251,207,232,0.3);
+
+  /* Tipografía */
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  --font-serif: 'Georgia', 'Times New Roman', serif;
+  --font-ui: system-ui, -apple-system, sans-serif;
+
+  /* Espaciado */
+  --gap-xs: 4px; --gap-sm: 8px; --gap-md: 16px; --gap-lg: 24px; --gap-xl: 32px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
+}
+
+/* ============================================================
+   RESET
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; height: 100%; }
+body {
+  min-height: 100vh; font-family: var(--font-ui);
+  background: var(--bg-deep); color: var(--fg-primary);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: var(--gap-xl) var(--gap-md); overflow: hidden;
+  position: relative;
+}
+
+/* Scanlines sutiles en toda la página */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 1000; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  opacity: 0.4;
+}
+
+/* ============================================================
+   INTRO OVERLAY
+   ============================================================ */
+#intro-overlay {
+  position: fixed; inset: 0; z-index: 400; background: #000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: opacity 1.2s ease, visibility 1.2s ease;
+}
+#intro-overlay.hidden { opacity: 0; visibility: hidden; }
+
+.intro-subtitle {
+  font-family: var(--font-mono); font-size: 0.75rem; color: var(--fg-muted);
+  letter-spacing: 0.25em; text-transform: uppercase; margin-bottom: var(--gap-sm);
+  text-shadow: 0 0 10px var(--dream-sky);
+}
+.intro-title {
+  font-family: var(--font-serif); font-size: clamp(2rem, 6vw, 3.5rem); color: #fff;
+  font-style: italic; letter-spacing: 0.05em; line-height: 1.2;
+  text-shadow:
+    0 0 15px var(--dream-sky),
+    0 0 30px var(--dream-sky),
+    0 0 50px var(--dream-rose),
+    0 0 70px var(--dream-rose);
+}
+
+/* ============================================================
+   ESCENARIO DE LA HABITACIÓN
+   ============================================================ */
+#room-scene {
+  position: relative; width: 100%; max-width: 900px; height: 600px;
+  background:
+    linear-gradient(180deg, var(--wall-color) 0%, var(--wall-dim) 60%, var(--wood-color) 100%);
+  border: 1px solid var(--fg-dim); border-radius: var(--radius-lg);
+  box-shadow: 0 0 60px rgba(0,0,0,0.6), inset 0 0 60px rgba(125,211,252,0.05);
+  overflow: hidden; display: flex; flex-direction: column;
+}
+
+/* Pared y suelo con textura */
+.room-wall {
+  position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(
+    to bottom,
+    var(--wall-color) 0%,
+    var(--wall-color) 55%,
+    transparent 55%,
+    transparent 100%
+  );
+  opacity: 0.9;
+}
+.room-floor {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 45%; z-index: 1;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      var(--wood-color),
+      var(--wood-color) 40px,
+      var(--wood-dim) 40px,
+      var(--wood-dim) 80px
+    );
+  border-top: 1px solid rgba(255,255,255,0.03);
+}
+
+/* Luz cálida de candelabro */
+.candle-light {
+  position: absolute; top: 10%; left: 50%; transform: translateX(-50%);
+  width: 260px; height: 200px; z-index: 2;
+  background: radial-gradient(circle at center, rgba(255,200,120,0.12) 0%, transparent 70%);
+  filter: blur(20px); pointer-events: none;
+  animation: candlePulse 4s ease-in-out infinite;
+}
+@keyframes candlePulse {
+  0%,100% { opacity: 0.6; transform: translateX(-50%) scale(1); }
+  50% { opacity: 0.9; transform: translateX(-50%) scale(1.05); }
+}
+
+/* Partículas flotantes (se dibuja también con JS, aquí base estática) */
+.room-particles {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  opacity: 0.5;
+}
+
+/* ============================================================
+   PUERTA DE SALIDA (izquierda)
+   ============================================================ */
+#exit-door {
+  position: absolute; left: 40px; bottom: 45%; width: 150px; height: 260px; z-index: 5;
+  background: linear-gradient(180deg, var(--wood-dim) 0%, var(--wood-color) 100%);
+  border: 2px solid var(--fg-dim); border-radius: var(--radius-sm);
+  cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+#exit-door:hover { border-color: var(--dream-sky); box-shadow: 0 0 20px var(--dream-sky-soft); }
+#exit-door.locked { filter: saturate(0.6); opacity: 0.85; }
+.door-handle {
+  position: absolute; right: 12px; top: 55%; width: 16px; height: 16px;
+  background: var(--gold-color); border-radius: 50%; box-shadow: 0 0 8px var(--gold-color);
+}
+.door-panel {
+  width: 70%; height: 55%; border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-sm);
+  margin-top: 10px;
+}
+
+/* ============================================================
+   CUADROS EN LA PARED (centro superior)
+   ============================================================ */
+.paintings-wall {
+  position: absolute; top: 60px; left: 0; right: 0; z-index: 4;
+  display: flex; justify-content: center; gap: var(--gap-md); padding: 0 var(--gap-lg);
+}
+.painting-card {
+  position: relative; width: 150px; height: 200px; z-index: 5;
+  background: var(--bg-panel); border: 4px solid var(--gold-color);
+  border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s ease;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+}
+.painting-card:hover { transform: translateY(-6px); border-color: var(--dream-sky); box-shadow: 0 8px 28px rgba(125,211,252,0.25); }
+.painting-card.solved { border-color: var(--dream-rose); box-shadow: 0 0 20px var(--dream-rose-soft); }
+.painting-frame {
+  width: 100%; height: 140px; background: var(--bg-deep); border: 1px solid var(--fg-dim);
+  border-radius: var(--radius-xs); display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-serif); font-style: italic; color: var(--fg-muted); font-size: 0.8rem;
+}
+.painting-label {
+  font-family: var(--font-mono); font-size: 0.65rem; color: var(--fg-dim);
+  letter-spacing: 0.1em; margin-top: var(--gap-xs); text-transform: uppercase;
+}
+.painting-status {
+  position: absolute; top: 6px; right: 6px; width: 10px; height: 10px;
+  border-radius: 50%; background: #222; border: 1px solid var(--fg-dim);
+}
+.painting-card.solved .painting-status { background: var(--dream-rose); box-shadow: 0 0 8px var(--dream-rose); }
+
+#painting-1 .painting-frame { color: var(--dream-sky); }
+#painting-2 .painting-frame { color: var(--dream-rose); }
+#painting-3 .painting-frame { color: var(--dream-gold); }
+
+/* ============================================================
+   COFRE DE LAZIAN (derecha, sobre mesa)
+   ============================================================ */
+#lazian-chest {
+  position: absolute; right: 60px; bottom: 45%; width: 170px; height: 130px; z-index: 5;
+  background: linear-gradient(180deg, #3d2b1f 0%, #2d1b1a 100%);
+  border: 2px solid var(--fg-dim); border-radius: var(--radius-sm);
+  cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+}
+#lazian-chest:hover { border-color: var(--dream-rose); box-shadow: 0 0 20px var(--dream-rose-soft); }
+.chest-lock {
+  position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+  width: 20px; height: 14px; background: #555; border-radius: var(--radius-sm);
+  border: 1px solid var(--gold-color);
+}
+.chest-lid {
+  position: absolute; top: 0; left: 0; right: 0; height: 40px;
+  background: linear-gradient(180deg, #4a3428 0%, #3d2b1f 100%);
+  border-bottom: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+/* ============================================================
+   BARRA DE INVENTARIO DE HABITACIÓN
+   ============================================================ */
+#room-inventory {
+  position: absolute; bottom: 12px; left: 0; right: 0; z-index: 10;
+  display: flex; align-items: center; gap: var(--gap-sm);
+  padding: var(--gap-sm) var(--gap-md);
+  background: rgba(10,10,15,0.85);
+  border: 1px solid var(--fg-dim); border-radius: var(--radius-md);
+  width: fit-content; max-width: 100%; margin: 0 auto;
+  backdrop-filter: blur(4px);
+}
+.inv-slot {
+  width: 34px; height: 34px; border: 1px solid var(--fg-dim);
+  border-radius: var(--radius-sm); background: var(--bg-deep);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; color: var(--fg-muted);
+}
+.inv-slot.filled { border-color: var(--dream-sky); color: var(--dream-sky); box-shadow: 0 0 10px var(--dream-sky-soft); }
+.inv-empty {
+  font-family: var(--font-mono); font-size: 0.7rem; color: var(--fg-dim);
+  letter-spacing: 0.1em; text-transform: uppercase;
+}
+
+/* ============================================================
+   CUADRO DE NARRACIÓN
+   ============================================================ */
+#room-dialog {
+  position: absolute; bottom: 72px; left: 0; right: 0; z-index: 10;
+  max-width: 600px; margin: 0 auto;
+  background: linear-gradient(180deg, #0c0c12 0%, #060608 100%);
+  border: 1px solid var(--fg-dim); border-radius: var(--radius-md);
+  padding: var(--gap-md) var(--gap-lg);
+  font-family: var(--font-serif); font-style: italic; font-size: 0.9rem;
+  color: var(--fg-primary); text-align: center; line-height: 1.6;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.6);
+  display: none;
+}
+
+/* ============================================================
+   MODAL DE PUZZLE
+   ============================================================ */
+#puzzle-modal {
+  position: fixed; inset: 0; z-index: 100; background: rgba(5,5,8,0.92);
+  display: none; align-items: center; justify-content: center; padding: var(--gap-lg);
+  backdrop-filter: blur(6px);
+}
+#puzzle-modal.active { display: flex; }
+.modal-panel {
+  background: linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-elevated) 100%);
+  border: 1px solid var(--fg-dim); border-radius: var(--radius-lg);
+  padding: var(--gap-xl); max-width: 520px; width: 100%; position: relative;
+  box-shadow: 0 0 60px rgba(0,0,0,0.7);
+  animation: modalEnter 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+@keyframes modalEnter { from { opacity: 0; transform: scale(0.92) translateY(16px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.modal-close {
+  position: absolute; top: var(--gap-sm); right: var(--gap-sm);
+  width: 32px; height: 32px; border-radius: 50%; background: transparent;
+  border: 1px solid var(--fg-dim); color: var(--fg-muted); font-family: var(--font-mono);
+  font-size: 1.2rem; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;
+}
+.modal-close:hover { border-color: var(--dream-rose); color: var(--dream-rose); background: rgba(251,207,232,0.1); }
+.modal-title {
+  font-family: var(--font-serif); font-size: 1.25rem; color: var(--fg-primary);
+  font-style: italic; margin-bottom: var(--gap-md); text-align: center;
+}
+.modal-body {
+  min-height: 220px; border: 1px solid var(--fg-dim); border-radius: var(--radius-md);
+  background: var(--bg-deep); margin-bottom: var(--gap-md);
+  display: flex; align-items: center; justify-content: center; position: relative;
+  font-family: var(--font-mono); color: var(--fg-muted); font-size: 0.85rem;
+}
+.modal-hint {
+  font-family: var(--font-ui); font-size: 0.85rem; color: var(--fg-muted);
+  text-align: center; line-height: 1.5; opacity: 0.9;
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 640px) {
+  #room-scene { height: 420px; max-width: 100%; }
+  .paintings-wall { gap: var(--gap-sm); padding: 0 var(--gap-sm); }
+  .painting-card { width: 110px; height: 150px; }
+  #exit-door { left: 16px; width: 110px; height: 190px; }
+  #lazian-chest { right: 16px; width: 130px; height: 100px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     PANTALLA DE INTRO
+     ============================================================ -->
+<div id="intro-overlay">
+  <div class="intro-subtitle">FRAGMENTO II</div>
+  <div class="intro-title">LA MELODÍA DEL REFLEJO</div>
+</div>
+
+<!-- ============================================================
+     ESCENARIO DE LA HABITACIÓN
+     ============================================================ -->
+<div id="room-scene" role="region" aria-label="Salón de la Mansión Velkhorn">
+  <div class="room-wall"></div>
+  <div class="room-floor"></div>
+  <div class="candle-light"></div>
+  <div class="room-particles" id="room-particles"></div>
+
+  <!-- Puerta de salida -->
+  <div id="exit-door" class="locked" tabindex="0" role="button" aria-label="Puerta de salida cerrada con llave">
+    <div class="door-handle"></div>
+    <div class="door-panel"></div>
+  </div>
+
+  <!-- Pared de cuadros -->
+  <div class="paintings-wall">
+    <article class="painting-card" id="painting-1" tabindex="0" role="button" aria-label="Cuadro 1 - Retrato">
+      <div class="painting-frame">Retrato de 1798</div>
+      <div class="painting-label">CUADRO I</div>
+      <div class="painting-status" id="status-1"></div>
+    </article>
+    <article class="painting-card" id="painting-2" tabindex="0" role="button" aria-label="Cuadro 2 - Piano">
+      <div class="painting-frame">Piano en Fa Menor</div>
+      <div class="painting-label">CUADRO II</div>
+      <div class="painting-status" id="status-2"></div>
+    </article>
+    <article class="painting-card" id="painting-3" tabindex="0" role="button" aria-label="Cuadro 3 - Caja de madera">
+      <div class="painting-frame">La Caja de Madera</div>
+      <div class="painting-label">CUADRO III</div>
+      <div class="painting-status" id="status-3"></div>
+    </article>
+  </div>
+
+  <!-- Cofre de Lazian -->
+  <div id="lazian-chest" tabindex="0" role="button" aria-label="Cofre de Lazian cerrado">
+    <div class="chest-lid"></div>
+    <div class="chest-lock"></div>
+  </div>
+
+  <!-- Barra de inventario -->
+  <div id="room-inventory" role="region" aria-label="Inventario de la habitación">
+    <span class="inv-empty">inventario vacío</span>
+  </div>
+
+  <!-- Cuadro de narración -->
+  <div id="room-dialog" role="status" aria-live="polite"></div>
+</div>
+
+<!-- ============================================================
+     MODAL DE PUZZLE
+     ============================================================ -->
+<div id="puzzle-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-panel">
+    <button class="modal-close" id="modal-close" aria-label="Cerrar">×</button>
+    <h2 class="modal-title" id="modal-title"></h2>
+    <div class="modal-body" id="modal-body"></div>
+    <p class="modal-hint" id="modal-hint"></p>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   WEB AUDIO API — Fa menor y notas del piano
+   ============================================================ */
+const AudioEngine = (() => {
+  let ctx;
+  function ensureCtx(){
+    if(!ctx){ ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+    if(ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function playNote(freq, type='sine', duration=0.9, gain=0.05, delay=0){
+    const c = ensureCtx();
+    const t = c.currentTime + delay;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + duration + 0.1);
+  }
+  function playFMinorChord(){
+    const notes = [174.61, 207.65, 261.63, 311.13]; // Fa3, Lab3, Do4, Reb4
+    notes.forEach((f, i) => playNote(f, 'sine', 2.0, 0.05, i * 100));
+  }
+  const NOTE_FREQS = { Fa: 174.61, Lab: 207.65, Do: 261.63, Reb: 311.13 };
+  function playKey(name){
+    playNote(NOTE_FREQS[name], 'sine', 0.9, 0.06);
+  }
+  return { playFMinorChord, playKey };
+})();
+
+/* ============================================================
+   ESTADO DEL ESCAPE ROOM
+   ============================================================ */
+const state = {
+  p1Solved: false,
+  p2Solved: false,
+  p3Solved: false,
+  hasDoorKey: false,
+  chestOpened: false
+};
+
+/* ============================================================
+   ELEMENTOS DOM
+   ============================================================ */
+const $ = {
+  introOverlay: document.getElementById('intro-overlay'),
+  painting1: document.getElementById('painting-1'),
+  painting2: document.getElementById('painting-2'),
+  painting3: document.getElementById('painting-3'),
+  status1: document.getElementById('status-1'),
+  status2: document.getElementById('status-2'),
+  status3: document.getElementById('status-3'),
+  exitDoor: document.getElementById('exit-door'),
+  lazianChest: document.getElementById('lazian-chest'),
+  roomInventory: document.getElementById('room-inventory'),
+  roomDialog: document.getElementById('room-dialog'),
+  puzzleModal: document.getElementById('puzzle-modal'),
+  modalClose: document.getElementById('modal-close'),
+  modalTitle: document.getElementById('modal-title'),
+  modalBody: document.getElementById('modal-body'),
+  modalHint: document.getElementById('modal-hint'),
+  roomParticles: document.getElementById('room-particles')
+};
+
+/* ============================================================
+   INTRO — LA MELODÍA DEL REFLEJO (3.5s)
+   ============================================================ */
+function startIntro(){
+  AudioEngine.playFMinorChord();
+  setTimeout(() => {
+    $.introOverlay.classList.add('hidden');
+    $.introOverlay.addEventListener('transitionend', () => {
+      $.introOverlay.style.display = 'none';
+    }, { once: true });
+  }, 3500);
+}
+
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', startIntro);
+} else {
+  startIntro();
+}
+
+/* ============================================================
+   PARTÍCULAS CELESTES Y ROSAS FLOTANTES
+   ============================================================ */
+(function particles(){
+  const canvas = document.createElement('canvas');
+  canvas.style.position = 'absolute';
+  canvas.style.inset = '0';
+  canvas.style.pointerEvents = 'none';
+  canvas.style.zIndex = '3';
+  $.roomParticles.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  let w, h, dots = [];
+  function resize(){ w = canvas.width = $.roomParticles.clientWidth; h = canvas.height = $.roomParticles.clientHeight; }
+  window.addEventListener('resize', resize);
+  resize();
+  const COLORS = ['rgba(125,211,252,0.4)', 'rgba(251,207,232,0.4)', 'rgba(125,211,252,0.2)', 'rgba(251,207,232,0.2)'];
+  for(let i = 0; i < 24; i++){
+    dots.push({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 2 + 0.5,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: (Math.random() - 0.5) * 0.25,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)]
+    });
+  }
+  function loop(){
+    ctx.clearRect(0, 0, w, h);
+    for(let i = 0; i < dots.length; i++){
+      const d = dots[i];
+      d.x += d.vx; d.y += d.vy;
+      if(d.x < 0 || d.x > w || d.y < 0 || d.y > h){
+        dots[i] = { x: Math.random() * w, y: Math.random() * h, r: d.r, vx: d.vx, vy: d.vy, color: d.color };
+        continue;
+      }
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fillStyle = d.color; ctx.fill();
+    }
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+/* ============================================================
+   INVENTARIO DE HABITACIÓN
+   ============================================================ */
+const inventory = [];
+function addToInventory(itemName, itemIcon){
+  if(inventory.includes(itemName)) return;
+  inventory.push(itemName);
+  const span = document.querySelector('#room-inventory .inv-empty');
+  if(span){ span.remove(); }
+  const slot = document.createElement('div');
+  slot.className = 'inv-slot filled';
+  slot.title = itemName;
+  slot.textContent = itemIcon || '?';
+  $.roomInventory.appendChild(slot);
+}
+
+/* ============================================================
+   CUADRO DE NARRACIÓN
+   ============================================================ */
+function showDialog(text){
+  $.roomDialog.textContent = text;
+  $.roomDialog.style.display = 'block';
+  setTimeout(() => { $.roomDialog.style.display = 'none'; }, 5000);
+}
+
+/* ============================================================
+   MODAL DE PUZZLE
+   ============================================================ */
+function openModal(title, bodyHTML, hint){
+  $.modalTitle.textContent = title;
+  $.modalBody.innerHTML = bodyHTML;
+  $.modalHint.textContent = hint || '';
+  $.puzzleModal.classList.add('active');
+}
+function closeModal(){
+  $.puzzleModal.classList.remove('active');
+}
+$.modalClose.addEventListener('click', closeModal);
+$.puzzleModal.addEventListener('click', e => { if(e.target === $.puzzleModal) closeModal(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeModal(); });
+
+/* ============================================================
+   PUZZLE 1 — RETRATO DE KIRELDA (limpiar polvo, 4 clics)
+   ============================================================ */
+let p1Clicks = 0;
+function openPuzzle1(){
+  const dust = document.createElement('div');
+  dust.style.position = 'absolute';
+  dust.style.inset = '0';
+  dust.style.background = 'rgba(255,255,255,0.25)';
+  dust.style.borderRadius = 'inherit';
+  dust.style.mixBlendMode = 'screen';
+  dust.style.transition = 'opacity 0.3s ease';
+  dust.id = 'p1-dust';
+
+  const bodyHTML = `
+    <div style="position:relative; width:100%; height:200px; display:flex; align-items:center; justify-content:center; cursor:pointer;" id="p1-portrait-wrapper">
+      <div style="width:140px; height:140px; border-radius:50%; background:linear-gradient(135deg,#1a1424,#0d0a16); border:2px solid #d4af37; display:flex; align-items:center; justify-content:center; font-family:serif; font-style:italic; color:#6a6a78; font-size:0.75rem; text-align:center; opacity:0.6;">Retrato de Kirelda</div>
+      <div id="p1-dust" style="position:absolute; inset:0; background:rgba(255,255,255,0.35); border-radius:50%; mix-blend-mode:screen; opacity:1; pointer-events:none;"></div>
+    </div>
+    <p style="margin-top:var(--gap-md); font-size:0.85rem; color:var(--fg-muted); text-align:center;">Haz clic sobre el retrato para limpiar el polvo.</p>
+  `;
+  openModal('CUADRO I — Retrato de 1798', bodyHTML, 'Limpia el velo que oculta el rostro.');
+
+  const wrapper = document.getElementById('p1-portrait-wrapper');
+  const dustEl = document.getElementById('p1-dust');
+  p1Clicks = 0;
+  wrapper.onclick = () => {
+    p1Clicks++;
+    dustEl.style.opacity = Math.max(0, 1 - p1Clicks * 0.25);
+    if(p1Clicks >= 4){
+      state.p1Solved = true;
+      $.status1.style.background = 'var(--dream-rose)';
+      $.status1.style.boxShadow = '0 0 8px var(--dream-rose)';
+      addToInventory('Pista I', 'I');
+      wrapper.onclick = null;
+      setTimeout(() => {
+        $.modalBody.innerHTML = `
+          <div style="text-align:center; font-family:serif; font-style:italic; color:var(--dream-rose); font-size:1rem; line-height:1.6;">
+            "Kirelda V. Lavestré (1798). Lo que la culpa partió en dos mitades, solo sana cuando vuelve a ser uno."
+          </div>
+        `;
+        $.modalHint.textContent = 'Pista I añadida al inventario.';
+      }, 400);
+    }
+  };
+}
+
+/* ============================================================
+   PUZZLE 2 — PIANO EN FA MENOR (secuencia de 4 notas)
+   ============================================================ */
+const SEQUENCE = ['Fa', 'Do', 'Lab', 'Reb'];
+let p2SeqIndex = 0;
+let p2PlayerIndex = 0;
+let p2Playing = false;
+
+function highlightKey(name, ms=500){
+  const btn = document.querySelector(`[data-key="${name}"]`);
+  if(!btn) return;
+  btn.classList.add('lit');
+  setTimeout(() => btn.classList.remove('lit'), ms);
+}
+
+function playSequence(){
+  p2Playing = true;
+  let delay = 0;
+  SEQUENCE.forEach((name, i) => {
+    setTimeout(() => { highlightKey(name); AudioEngine.playKey(name); }, delay);
+    delay += 650;
+  });
+  setTimeout(() => { p2Playing = false; }, delay);
+}
+
+function openPuzzle2(){
+  const keysHTML = ['Fa', 'Lab', 'Do', 'Reb'].map(name => `
+    <button class="piano-key" data-key="${name}">${name}</button>
+  `).join('');
+
+  const bodyHTML = `
+    <div style="text-align:center;">
+      <div style="margin-bottom:var(--gap-lg); font-size:0.8rem; color:var(--fg-muted); font-family:mono;">Repite la secuencia de notas</div>
+      <div style="display:flex; gap:var(--gap-sm); justify-content:center; margin-bottom:var(--gap-lg);">
+        ${keysHTML}
+      </div>
+      <div id="p2-feedback" style="font-size:0.75rem; color:var(--dream-sky); font-family:mono; min-height:1.2em;"></div>
+    </div>
+  `;
+  openModal('CUADRO II — Piano en Fa Menor', bodyHTML, 'Escucha la secuencia y repite haciendo clic en las teclas.');
+
+  // Estilos de teclas
+  const style = document.createElement('style');
+  style.textContent = `
+    .piano-key { width:44px; height:44px; border:1px solid var(--fg-dim); border-radius:var(--radius-sm); background:var(--bg-deep); color:var(--fg-primary); font-family:mono; font-size:0.8rem; cursor:pointer; }
+    .piano-key.lit { background:var(--dream-sky); color:#000; box-shadow:0 0 12px var(--dream-sky); }
+    .piano-key:active { transform:scale(0.95); }
+  `;
+  document.head.appendChild(style);
+
+  p2SeqIndex = 0;
+  p2PlayerIndex = 0;
+  playSequence();
+
+  document.querySelectorAll('.piano-key').forEach(btn => {
+    btn.onclick = () => {
+      if(p2Playing) return;
+      const name = btn.dataset.key;
+      AudioEngine.playKey(name);
+      highlightKey(name, 200);
+      const expected = SEQUENCE[p2PlayerIndex];
+      if(name === expected){
+        p2PlayerIndex++;
+        if(p2PlayerIndex === SEQUENCE.length){
+          state.p2Solved = true;
+          state.hasDoorKey = true;
+          $.status2.style.background = 'var(--dream-rose)';
+          $.status2.style.boxShadow = '0 0 8px var(--dream-rose)';
+          addToInventory('Llave de la Puerta', '🗝');
+          addToInventory('Pista II', 'II');
+          document.querySelectorAll('.piano-key').forEach(b => b.onclick = null);
+          setTimeout(() => {
+            $.modalBody.innerHTML = `
+              <div style="text-align:center; font-family:serif; font-style:italic; color:var(--dream-rose); font-size:1rem; line-height:1.6;">
+                "La música recuerda lo que el alma quiso olvidar. Pista II: La caja de Lazian no tiene cerradura de hierro, solo obedece a una palabra dicha con el corazón."
+              </div>
+            `;
+            $.modalHint.textContent = 'Llave de la Puerta y Pista II añadidas al inventario.';
+          }, 400);
+        }
+      } else {
+        p2PlayerIndex = 0;
+        document.getElementById('p2-feedback').textContent = 'Secuencia incorrecta. Intenta de nuevo.';
+        setTimeout(() => playSequence(), 800);
+      }
+    };
+  });
+}
+
+/* ============================================================
+   PUZZLE 3 — CRISTAL DIVIDIDO (align amulet halves, 3 clicks)
+   ============================================================ */
+let p3Turns = 0;
+function openPuzzle3(){
+  const bodyHTML = `
+    <div style="display:flex; flex-direction:column; align-items:center; gap:var(--gap-lg);">
+      <div style="position:relative; width:160px; height:160px;">
+        <div id="p3-left" style="position:absolute; left:0; top:50%; transform:translate(-50%, -50%); width:80px; height:130px; border-radius:40px 40px 0 0 / 70px 70px 0 0; background:linear-gradient(180deg,#7dd3fc,#38bdf8); box-shadow:0 0 20px var(--dream-sky); transition:all 0.5s cubic-bezier(0.25,0.46,0.45,0.94);"></div>
+        <div id="p3-right" style="position:absolute; right:0; top:50%; transform:translate(50%, -50%); width:80px; height:130px; border-radius:40px 40px 0 0 / 70px 70px 0 0; background:linear-gradient(180deg,#fbcfe8,#f472b6); box-shadow:0 0 20px var(--dream-rose); transition:all 0.5s cubic-bezier(0.25,0.46,0.45,0.94);"></div>
+      </div>
+      <button id="p3-rotate" class="btn" style="margin-top:var(--gap-xs);">GIRAR CRISTAL</button>
+      <div id="p3-feedback" style="font-size:0.75rem; color:var(--dream-sky); font-family:mono; min-height:1.2em; text-align:center;"></div>
+    </div>
+  `;
+  const style = document.createElement('style');
+  style.textContent = `
+    #p3-rotate { margin-top: var(--gap-xs); }
+  `;
+  document.head.appendChild(style);
+  openModal('CUADRO III — Cristal Dividido', bodyHTML, 'Gira el cristal hasta que las dos mitades del amuleto encajen en el centro.');
+
+  p3Turns = 0;
+  const left = document.getElementById('p3-left');
+  const right = document.getElementById('p3-right');
+  const btn = document.getElementById('p3-rotate');
+  const feedback = document.getElementById('p3-feedback');
+
+  btn.onclick = () => {
+    p3Turns++;
+    const angle = p3Turns * 120; // 120° each turn
+    left.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+    right.style.transform = `translate(50%, -50%) rotate(${-angle}deg)`;
+    if(p3Turns >= 3){
+      state.p3Solved = true;
+      $.status3.style.background = 'var(--dream-rose)';
+      $.status3.style.boxShadow = '0 0 8px var(--dream-rose)';
+      addToInventory('Pista III', 'III');
+      btn.onclick = null;
+      setTimeout(() => {
+        $.modalBody.innerHTML = `
+          <div style="text-align:center; font-family:serif; font-style:italic; color:var(--dream-rose); font-size:1rem; line-height:1.6;">
+            "Las mitades se unen. Pista III: Dos mitades —una celeste, otra rosa— latiendo como un solo alma. Pronuncia el nombre de ese vínculo."
+          </div>
+        `;
+        $.modalHint.textContent = 'Pista III añadida al inventario.';
+      }, 500);
+    }
+  };
+}
+
+/* ============================================================
+   EVENTOS DE LOS CUADROS
+   ============================================================ */
+$.painting1.addEventListener('click', () => { if(!state.p1Solved) openPuzzle1(); });
+$.painting1.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') { if(!state.p1Solved) openPuzzle1(); } });
+$.painting2.addEventListener('click', () => { if(!state.p2Solved) openPuzzle2(); });
+$.painting2.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') { if(!state.p2Solved) openPuzzle2(); } });
+$.painting3.addEventListener('click', () => { if(!state.p3Solved) openPuzzle3(); });
+$.painting3.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') { if(!state.p3Solved) openPuzzle3(); } });
+
+/* ============================================================
+   COFRE DE LAZIAN — PIEZA 2
+   ============================================================ */
+$.lazianChest.addEventListener('click', () => {
+  if(!state.p1Solved || !state.p2Solved || !state.p3Solved){
+    showDialog('El cofre está sellado por tres ecos. Resuelve primero los 3 cuadros de la sala.');
+    return;
+  }
+  if(state.chestOpened){
+    showDialog('El cofre ya está abierto.');
+    return;
+  }
+  const bodyHTML = `
+    <div style="text-align:center;">
+      <div style="margin-bottom:var(--gap-lg); font-size:0.8rem; color:var(--fg-muted); font-family:mono;">Introduce la clave de acceso</div>
+      <input type="text" id="chest-input" class="input-field" style="max-width:200px; margin:0 auto; text-transform:lowercase;" placeholder="...">
+      <div id="chest-feedback" style="margin-top:var(--gap-sm); font-size:0.75rem; color:var(--dream-rose); font-family:mono; min-height:1.2em;"></div>
+    </div>
+  `;
+  openModal('COFRE DE LAZIAN', bodyHTML, 'La palabra de 6 letras que une dos almas.');
+  const input = document.getElementById('chest-input');
+  input.focus();
+  const check = () => {
+    const val = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
+    if(val === 'unidad'){
+      state.chestOpened = true;
+      addToInventory('AMULETO_DE_MEDIA_LUNA', '🌙');
+      // Guardar en cmd_state (localStorage compartido con index.html)
+      let cmdState;
+      try{
+        const raw = localStorage.getItem('cmd_state');
+        cmdState = raw ? JSON.parse(raw) : { pieces: [], looseStrings: [], visited: [], blendLevel: 0 };
+      }catch(e){ cmdState = { pieces: [], looseStrings: [], visited: [], blendLevel: 0 }; }
+      if(!cmdState.pieces) cmdState.pieces = [];
+      if(!cmdState.looseStrings) cmdState.looseStrings = [];
+      if(!cmdState.pieces.includes('AMULETO_DE_MEDIA_LUNA')) cmdState.pieces.push('AMULETO_DE_MEDIA_LUNA');
+      if(!cmdState.looseStrings.includes('VENTANA')) cmdState.looseStrings.push('VENTANA');
+      cmdState.blendLevel = 2;
+      try{ localStorage.setItem('cmd_state', JSON.stringify(cmdState)); }catch(e){}
+      $.modalBody.innerHTML = `
+        <div style="text-align:center; font-family:mono; font-size:0.85rem; color:var(--dream-rose); line-height:1.6;">
+          [PIEZA 2 OBTENIDA: AMULETO DE MEDIA LUNA] // Cadena suelta: VENTANA.<br>
+          Ya puedes usar la llave en la puerta.
+        </div>
+      `;
+      $.modalHint.textContent = 'Pieza 2 guardada en el sistema.';
+    } else {
+      document.getElementById('chest-feedback').textContent = 'Clave incorrecta.';
+      input.value = '';
+      input.focus();
+    }
+  };
+  input.addEventListener('keydown', e => { if(e.key === 'Enter') check(); });
+  document.getElementById('chest-input').addEventListener('input', e => {
+    document.getElementById('chest-feedback').textContent = '';
+  });
+  // One-time submit via Enter handled above; also add a submit button implicitly via Enter only
+});
+
+/* ============================================================
+   PUERTA DE SALIDA
+   ============================================================ */
+$.exitDoor.addEventListener('click', () => {
+  if(!state.hasDoorKey){
+    showDialog('Está cerrada con llave.');
+    return;
+  }
+  if(!state.chestOpened){
+    showDialog('Tienes la llave, pero no puedes irte sin abrir el cofre de Lazian.');
+    return;
+  }
+  // Abrir puerta y redirigir
+  $.exitDoor.classList.remove('locked');
+  $.exitDoor.style.borderColor = 'var(--dream-sky)';
+  $.exitDoor.style.boxShadow = '0 0 20px var(--dream-sky-soft)';
+  showDialog('La puerta se abre. Regresando a SEÑAL_00...');
+  AudioEngine.playFMinorChord();
+  setTimeout(() => { window.location.href = 'index.html'; }, 1500);
+});
+$.exitDoor.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') $.exitDoor.click(); });
+</script>
+</body>
+</html>

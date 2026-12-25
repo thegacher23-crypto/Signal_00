@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SEÑAL_00</title>
+<style>
+/* ============================================================
+   VARIABLES — Estética oscura atmosférica + CMD logic
+   ============================================================ */
+:root {
+  /* Terminal oscura elegante */
+  --term-bg: #060608;
+  --term-bg-elevated: #0a0a0e;
+  --term-border: #1a1a22;
+  --term-border-glow: #2a2a3a;
+  --term-fg: #d8d8e0;
+  --term-fg-dim: #6a6a7a;
+  --term-accent: #6bff6b;
+  --term-accent-dim: #3a7a3a;
+  --term-error: #ff6b6b;
+  --term-success: #6bff6b;
+  --term-link: #7dd3fc;
+  --term-gold: #fde68a;
+  --term-rose: #fbcfe8;
+  --term-violet: #c084fc;
+
+  /* Onírico emergente (blend 0-4) */
+  --blend: 0;
+  --dream-sky: #7dd3fc;
+  --dream-rose: #fbcfe8;
+  --dream-gold: #fde68a;
+  --dream-violet: #c084fc;
+
+  /* Tipografía */
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+
+  /* Espaciado */
+  --gap-xs: 2px; --gap-sm: 8px; --gap-md: 16px; --gap-lg: 24px; --gap-xl: 32px;
+  --radius: 4px;
+}
+
+/* ============================================================
+   RESET
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; height: 100%; }
+body {
+  min-height: 100vh; font-family: var(--font-mono);
+  background: var(--term-bg); color: var(--term-fg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  line-height: 1.6; letter-spacing: 0.01em; overflow: hidden;
+  transition: background 0.5s ease;
+}
+
+/* Canvas partículas oníricas (fondo, opacidad = blend) */
+#dream-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--blend); transition: opacity 3s ease; }
+
+/* Scanlines muy sutiles */
+body::before { content: ""; position: fixed; inset: 0; z-index: 1000; pointer-events: none; background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.04) 3px, rgba(0,0,0,0.04) 6px); opacity: 0.25; }
+
+/* Vignette sutil */
+body::after { content: ""; position: fixed; inset: -20%; z-index: 999; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.3) 100%); }
+
+/* Clases de blend progresivo (se aplican via JS) */
+body.blending { --blend: 0.25; }
+body.dreaming { --blend: 0.55; }
+body.merged { --blend: 0.85; }
+
+/* ============================================================
+   CONSOLA CENTRAL — Elegante, atmosférica
+   ============================================================ */
+.console-wrap {
+  position: relative; z-index: 10;
+  width: min(92vw, 780px); max-height: 88vh;
+  background: linear-gradient(180deg, #0a0a0f 0%, #060608 100%);
+  border: 1px solid var(--term-border);
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 1px var(--term-border-glow),
+    0 12px 48px rgba(0,0,0,0.7),
+    inset 0 1px 0 rgba(107,255,107,0.03);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  display: flex; flex-direction: column;
+  opacity: 1; transform: scale(1);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+body.fnaf-mode .console-wrap { opacity: 0; transform: scale(0.95); pointer-events: none; }
+
+/* Cabecera minimalista */
+.console-header {
+  display: flex; align-items: center; gap: var(--gap-sm);
+  padding: var(--gap-sm) var(--gap-md);
+  background: rgba(107,255,107,0.02);
+  border-bottom: 1px solid var(--term-border);
+  font-size: 11px; color: var(--term-fg-dim);
+  letter-spacing: 0.08em; user-select: none;
+}
+.console-dots { display: flex; gap: 4px; }
+.console-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--term-border); transition: background 0.2s; }
+.console-dots span:hover { background: var(--term-accent); }
+.console-title { flex: 1; text-align: center; letter-spacing: 0.15em; text-transform: lowercase; opacity: 0.6; }
+
+/* Área de salida */
+.console-output {
+  flex: 1; overflow-y: auto;
+  padding: var(--gap-lg) var(--gap-xl);
+  white-space: pre-wrap; word-wrap: break-word;
+}
+
+/* Línea de entrada */
+.console-input-line {
+  display: flex; align-items: center; gap: var(--gap-sm);
+  padding: var(--gap-sm) var(--gap-xl);
+  border-top: 1px solid var(--term-border);
+  background: rgba(0,0,0,0.25);
+}
+.prompt { color: var(--term-accent); user-select: none; white-space: nowrap; font-weight: 500; }
+#cmd-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--term-fg); font-family: var(--font-mono); font-size: 14px; line-height: 1.6;
+  caret-color: var(--term-accent);
+}
+#cmd-input::placeholder { color: var(--term-fg-dim); opacity: 0.4; }
+
+/* Cursor parpadeante */
+.typewriter-cursor { display: inline-block; width: 8px; height: 1.2em; background: var(--term-accent); margin-left: 2px; vertical-align: text-bottom; animation: blink 1s step-end infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Scanlines internas consola */
+.console-wrap::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.02) 3px, rgba(0,0,0,0.02) 6px); opacity: 0.4; }
+
+/* Resplandor sutil en el borde cuando el nivel de fusión es >= 2 */
+.console-wrap.blend-glow {
+  box-shadow:
+    0 0 0 1px var(--term-border),
+    0 0 12px rgba(125,211,252,0.14),
+    0 0 24px rgba(251,207,232,0.09),
+    0 12px 48px rgba(0,0,0,0.7),
+    inset 0 1px 0 rgba(107,255,107,0.03);
+}
+
+/* Estilos de líneas de salida */
+.cmd-line { margin-bottom: var(--gap-xs); }
+.cmd-line.echo { color: var(--term-fg-dim); opacity: 0.7; }
+.cmd-line.output { color: var(--term-fg); }
+.cmd-line.success { color: var(--term-success); }
+.cmd-line.error { color: var(--term-error); }
+.cmd-line.system { color: var(--term-accent); }
+.cmd-line.dream { color: var(--dream-sky); }
+.cmd-line.dream-rose { color: var(--dream-rose); }
+.cmd-line.dream-gold { color: var(--dream-gold); }
+.cmd-line.dream-violet { color: var(--dream-violet); }
+.cmd-line.dim { color: var(--term-fg-dim); }
+
+/* Entradas dir */
+.file-entry { display: flex; gap: 16px; font-family: var(--font-mono); font-size: 13px; }
+.file-name { color: var(--term-link); }
+.file-name.restricted { color: var(--term-error); }
+.file-size { color: var(--term-fg-dim); min-width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
+.file-date { color: var(--term-fg-dim); min-width: 110px; font-variant-numeric: tabular-nums; }
+.file-type { color: var(--term-fg-dim); min-width: 70px; text-transform: uppercase; }
+
+/* Inventario */
+.inv-section { color: var(--term-accent); margin-top: var(--gap-sm); font-weight: 500; }
+.inv-item { margin-left: 20px; color: var(--term-fg); }
+.inv-item.key { color: var(--dream-gold); }
+.inv-item.piece { color: var(--dream-rose); }
+.inv-progress { color: var(--term-fg-dim); margin-top: var(--gap-sm); font-size: 13px; }
+
+/* Ayuda */
+.help-cmd { color: var(--term-accent); font-weight: 500; }
+.help-desc { color: var(--term-fg-dim); margin-left: 24px; }
+
+/* ============================================================
+   FNAF MINIJUEGO (pantalla completa)
+   ============================================================ */
+.fnaf-screen {
+  position: fixed; inset: 0; z-index: 200; background: #050508;
+  display: none; flex-direction: column; font-family: var(--font-mono); overflow: hidden;
+}
+body.fnaf-mode .fnaf-screen { display: flex; }
+
+/* ---- OFICINA TNAY ---- */
+.office-bg { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: radial-gradient(ellipse at 50% 80%, #0d0d1a 0%, #050508 60%, #000 100%); }
+.office-bg::before { content: ""; position: absolute; inset: -20%; background: radial-gradient(ellipse at 50% 100%, transparent 40%, rgba(0,0,0,0.8) 100%); pointer-events: none; z-index: 10; }
+
+.hallway { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 60%; height: 70%; max-width: 500px; background: linear-gradient(180deg, transparent 0%, rgba(10,10,20,0.6) 40%, rgba(5,5,10,0.9) 100%); clip-path: polygon(15% 0, 85% 0, 95% 100%, 5% 100%); border-left: 1px solid rgba(26,26,46,0.4); border-right: 1px solid rgba(26,26,46,0.4); }
+.hallway::before, .hallway::after { content: ""; position: absolute; top: 0; width: 2px; height: 100%; background: linear-gradient(180deg, transparent, rgba(6,182,212,0.15)); }
+.hallway::before { left: 10%; } .hallway::after { right: 10%; }
+
+.floor-lines { position: absolute; bottom: 0; left: 0; right: 0; height: 100%; pointer-events: none; }
+.floor-lines::before, .floor-lines::after { content: ""; position: absolute; bottom: 0; width: 1px; height: 100%; background: repeating-linear-gradient(0deg, transparent, transparent 15px, rgba(26,26,46,0.3) 15px, rgba(26,26,46,0.3) 30px); }
+.floor-lines::before { left: 20%; transform: perspective(400px) rotateX(60deg) translateY(-50%); transform-origin: bottom; }
+.floor-lines::after { right: 20%; transform: perspective(400px) rotateX(60deg) translateY(-50%); transform-origin: bottom; }
+
+.vent { position: absolute; top: 15%; width: 140px; height: 140px; z-index: 5; }
+.vent.left { left: 2%; transform: rotate(-15deg); }
+.vent.right { right: 2%; transform: rotate(15deg); }
+.vent-grill { width: 100%; height: 100%; background: repeating-linear-gradient(45deg, #1a1a2e 0, #1a1a2e 8px, #0d0d15 8px, #0d0d15 16px); border: 2px solid #1a1a2e; border-radius: 8px; box-shadow: inset 0 0 30px rgba(0,0,0,0.8), 0 0 20px rgba(6,182,212,0.15); position: relative; overflow: hidden; }
+.vent-grill::before { content: ""; position: absolute; inset: -50%; background: radial-gradient(circle at 50% 50%, rgba(6,182,212,0.15) 0%, transparent 70%); animation: ventPulse 4s ease-in-out infinite alternate; }
+@keyframes ventPulse { 0% { opacity: 0.2; } 100% { opacity: 0.5; } }
+.vent-svg { position: absolute; inset: 10%; width: 80%; height: 80%; filter: drop-shadow(0 0 8px #67e8f9); opacity: 0.6; }
+
+.desk { position: absolute; bottom: 0; left: 0; right: 0; height: 180px; z-index: 8; background: linear-gradient(180deg, transparent 0%, rgba(10,10,20,0.9) 100%); border-top: 1px solid rgba(26,26,46,0.3); }
+.desk-surface { position: absolute; bottom: 0; left: 10%; right: 10%; height: 60px; background: linear-gradient(180deg, #0a0a12 0%, #050508 100%); border-radius: 4px 4px 0 0; border: 1px solid #1a1a2e; border-bottom: none; box-shadow: 0 -4px 20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(26,26,46,0.2); }
+
+.desk-fan { position: absolute; bottom: 70px; right: 12%; width: 70px; height: 70px; z-index: 9; }
+.fan-body { width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, #1a1a2e 0%, #0a0a12 70%); border: 2px solid #2a2a3e; border-radius: 50%; position: relative; }
+.fan-body::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 12px; height: 12px; background: #1a1a2e; border: 2px solid #2a2a3e; border-radius: 50%; z-index: 3; }
+.fan-blades { position: absolute; inset: 15%; animation: fanSpin 0.6s linear infinite; transform-origin: center; }
+@keyframes fanSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.fan-blade { position: absolute; width: 4px; height: 30px; background: linear-gradient(180deg, #2a2a3e, #1a1a2e); border-radius: 2px; }
+.fan-blade:nth-child(1) { top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(0deg); }
+.fan-blade:nth-child(2) { top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+.fan-blade:nth-child(3) { top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(180deg); }
+.fan-blade:nth-child(4) { top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(270deg); }
+
+.security-monitor { position: absolute; bottom: 70px; left: 12%; width: 120px; height: 70px; z-index: 9; }
+.monitor-frame { width: 100%; height: 100%; background: #050508; border: 2px solid #1a1a2e; border-radius: 4px; position: relative; overflow: hidden; box-shadow: inset 0 0 30px rgba(0,0,0,0.9), 0 0 15px rgba(0,0,0,0.5); }
+.monitor-screen { position: absolute; inset: 4px; background: #0a0a0c; }
+.monitor-scanlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(107,255,107,0.03) 2px, rgba(107,255,107,0.03) 4px); pointer-events: none; animation: scanMove 0.1s linear infinite; opacity: 0.4; }
+@keyframes scanMove { 0% { transform: translateY(0); } 100% { transform: translateY(4px); } }
+.monitor-static { position: absolute; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); opacity: 0.08; animation: staticNoise 0.1s steps(2) infinite; }
+@keyframes staticNoise { 0% { transform: translate(0,0); } 100% { transform: translate(2px,1px); } }
+.monitor-led { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; background: #dc2626; border-radius: 50%; box-shadow: 0 0 10px #dc2626; animation: ledBlink 1.5s ease-in-out infinite; }
+@keyframes ledBlink { 0%,90% { opacity: 1; } 95% { opacity: 0.3; } 100% { opacity: 1; } }
+
+.tnay-sticker { position: absolute; bottom: 85px; left: 18%; width: 32px; height: 32px; z-index: 9; opacity: 0.4; filter: drop-shadow(0 0 4px #f9a8d4); animation: stickerFloat 6s ease-in-out infinite; }
+@keyframes stickerFloat { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-4px) rotate(2deg); } }
+
+/* ---- INTRO TITLE CARD - EL ECO MECÁNICO ---- */
+.intro-overlay { position: fixed; inset: 0; z-index: 400; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-mono); color: #d8d8e0; }
+.intro-overlay.visible { display: flex; animation: introFadeIn 1.2s ease forwards; }
+.intro-glitch { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 4px); opacity: 0.4; pointer-events: none; animation: introStatic 0.05s infinite; }
+@keyframes introStatic { 0% { transform: translate(0,0); } 100% { transform: translate(2px,1px); } }
+.intro-content { position: relative; z-index: 2; text-align: center; opacity: 0; animation: introContentFade 1.6s ease 0.2s forwards; }
+.intro-subtitle { font-size: 11px; color: #6a6a78; letter-spacing: 0.35em; text-transform: uppercase; margin-bottom: 14px; }
+.intro-title { font-size: 44px; font-weight: 700; letter-spacing: 0.3em; line-height: 1.1; color: #fff; text-shadow: 0 0 18px rgba(216,216,224,0.35); animation: introTitleGlow 2.2s ease-in-out infinite alternate; }
+@keyframes introContentFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes introTitleGlow { from { text-shadow: 0 0 15px rgba(216,216,224,0.3), 0 0 30px rgba(107,255,107,0.15); } to { text-shadow: 0 0 25px rgba(216,216,224,0.5), 0 0 50px rgba(107,255,107,0.35); } }
+
+/* ---- HUD FNAF ---- */
+.fnaf-hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 8px 24px; border-bottom: 1px solid #1a1a2e; background: rgba(5,5,8,0.9); z-index: 20; }
+.hud-night { font-size: 12px; color: #6a6a78; letter-spacing: 0.1em; }
+.hud-time { font-size: 20px; font-weight: 700; color: #dc2626; letter-spacing: 0.15em; text-shadow: 0 0 8px #dc2626; font-variant-numeric: tabular-nums; }
+
+.resource-bars { display: flex; gap: 16px; align-items: center; }
+.hud-resources { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.resource-bar { position: relative; width: 160px; height: 14px; background: #0d0d15; border: 1px solid #2a2a3e; border-radius: 7px; overflow: hidden; }
+.resource-bar.fill-oxygen .bar-fill { background: linear-gradient(90deg, #67e8f9, #06b6d4); box-shadow: 0 0 10px #06b6d4; }
+.resource-bar.fill-battery .bar-fill { background: linear-gradient(90deg, #fde68a, #fbbf24); box-shadow: 0 0 10px #fbbf24; }
+.resource-bar.fill-music .bar-fill { background: linear-gradient(90deg, #f9a8d4, #c084fc); box-shadow: 0 0 10px #f9a8d4; }
+.bar-fill { height: 100%; width: 100%; border-radius: 6px; transition: width 0.1s linear; }
+.bar-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 10px; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 2; font-weight: 600; }
+.resource-bar.warning .bar-fill { animation: pulseBar 0.5s ease-in-out infinite alternate; }
+@keyframes pulseBar { from { filter: brightness(1); } to { filter: brightness(1.5); } }
+
+/* ---- CENTRO: YEKO ---- */
+.fnaf-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; position: relative; z-index: 15; perspective: 800px; }
+
+.yeko-container { position: relative; width: 320px; height: 280px; transform-style: preserve-3d; transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); filter: drop-shadow(0 0 40px currentColor); }
+.yeko-container.idle { animation: containerBreathe 4s ease-in-out infinite; }
+@keyframes containerBreathe { 0%,100% { transform: translateZ(0) scale(1); } 50% { transform: translateZ(20px) scale(1.02); } }
+.yeko-container.charge { transform: translateZ(120px) scale(1.35); filter: drop-shadow(0 0 60px #fff) drop-shadow(0 0 100px rgba(255,255,255,0.3)); animation: chargeJitter 0.08s infinite alternate; }
+@keyframes chargeJitter { 0% { transform: translateZ(120px) scale(1.35) translateX(-2px); } 100% { transform: translateZ(120px) scale(1.35) translateX(2px); } }
+.yeko-container.hunt { transform: translateZ(180px) scale(1.6); filter: drop-shadow(0 0 80px #dc2626) drop-shadow(0 0 150px rgba(220,38,38,0.5)); animation: huntPulseContainer 0.3s ease-in-out infinite alternate; }
+@keyframes huntPulseContainer { 0% { transform: translateZ(180px) scale(1.6); } 100% { transform: translateZ(190px) scale(1.65); } }
+
+.yeko-silhouette { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.yeko-silhouette svg { width: 100%; height: 100%; filter: drop-shadow(0 0 20px rgba(0,0,0,1)); }
+
+.yeko-eyes { position: absolute; top: 32%; left: 50%; transform: translateX(-50%); width: 180px; height: 100px; pointer-events: none; z-index: 5; }
+.eye-pair { position: relative; width: 100%; height: 100%; }
+.eye { position: absolute; top: 50%; transform: translateY(-50%); width: 55px; height: 70px; border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%; transition: all 0.3s ease; filter: drop-shadow(0 0 15px currentColor); }
+.eye-left { left: 12%; } .eye-right { right: 12%; }
+
+.eye.state-neutral { background: radial-gradient(ellipse at 50% 40%, #3a3a4a 0%, #1a1a2e 70%); border: 2px solid #2a2a3e; box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 0 10px rgba(58,58,74,0.3); color: #4a4a5a; }
+.eye.state-neutral::after { content: ""; position: absolute; top: 28%; left: 50%; transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 50%; background: #2a2a3a; box-shadow: 0 0 6px #1a1a2e; animation: neutralBlink 4s ease-in-out infinite; }
+@keyframes neutralBlink { 0%,90%,100% { transform: translate(-50%, -50%) scaleY(1); } 95% { transform: translate(-50%, -50%) scaleY(0.1); } }
+
+.eye.state-charge { background: radial-gradient(ellipse at 50% 40%, #ffffff 0%, #e0e0e0 40%, #3a3a3a 100%); border: 3px solid #fff; box-shadow: 0 0 30px #fff, 0 0 60px rgba(255,255,255,0.4), inset 0 -5px 20px rgba(0,0,0,0.3); color: #fff; animation: chargeFlicker 0.06s infinite alternate; }
+.eye.state-charge::after { content: ""; position: absolute; top: 35%; left: 50%; transform: translate(-50%, -50%); width: 5px; height: 24px; border-radius: 3px; background: #1a1a1a; box-shadow: 0 0 4px #000; animation: pupilDart 0.1s infinite alternate; }
+@keyframes chargeFlicker { 0% { filter: brightness(1); opacity: 1; } 100% { filter: brightness(1.4); opacity: 0.9; } }
+@keyframes pupilDart { 0% { transform: translate(-50%, -50%) translateX(-3px); } 100% { transform: translate(-50%, -50%) translateX(3px); } }
+
+.eye.state-hunt { background: radial-gradient(ellipse at 50% 40%, #ff4444 0%, #dc2626 40%, #4a0000 100%); border: 3px solid #ff5555; box-shadow: 0 0 40px #dc2626, 0 0 80px rgba(220,38,38,0.6), inset 0 -5px 20px rgba(0,0,0,0.4); color: #ff4444; animation: huntEyePulse 0.35s ease-in-out infinite alternate; }
+.eye.state-hunt::after { content: ""; position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); width: 8px; height: 30px; border-radius: 4px; background: #1a0000; box-shadow: 0 0 8px #dc2626; }
+@keyframes huntEyePulse { 0% { filter: brightness(1) saturate(1); } 100% { filter: brightness(1.5) saturate(1.4); } }
+
+.eye-static { position: absolute; inset: -20%; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); opacity: 0; pointer-events: none; animation: eyeStatic 0.05s infinite; border-radius: 50%; }
+.yeko-container.charge .eye-static, .yeko-container.hunt .eye-static { opacity: 0.15; }
+@keyframes eyeStatic { 0% { transform: translate(0,0) scale(1); } 25% { transform: translate(1px,-1px) scale(1.02); } 50% { transform: translate(-1px,1px) scale(0.98); } 75% { transform: translate(1px,1px) scale(1.01); } 100% { transform: translate(0,0) scale(1); } }
+
+.yeko-dialog { min-height: 3.5em; width: 85%; max-width: 520px; font-size: 14px; line-height: 1.5; text-align: center; color: #6a6a78; letter-spacing: 0.02em; position: relative; z-index: 10; padding: 8px; font-family: var(--font-mono); }
+.yeko-dialog.glitch { color: #dc2626; text-shadow: 2px 0 0 #67e8f9, -2px 0 0 #f9a8d4; animation: textGlitch 0.04s infinite alternate; background: linear-gradient(90deg, transparent 40%, rgba(220,38,38,0.08) 50%, transparent 60%); background-size: 200% 100%; animation: textGlitch, glitchSweep 1s linear infinite; }
+@keyframes textGlitch { 0% { transform: translateX(-1px) skewX(-1deg); clip-path: inset(0 0 0 0); } 20% { transform: translateX(1px) skewX(1deg); clip-path: inset(10% 0 70% 0); } 40% { transform: translateX(-2px) skewX(-2deg); clip-path: inset(40% 0 20% 0); } 60% { transform: translateX(2px) skewX(2deg); clip-path: inset(70% 0 10% 0); } 80% { transform: translateX(-1px) skewX(-1deg); clip-path: inset(20% 0 50% 0); } 100% { transform: translateX(1px) skewX(1deg); clip-path: inset(0 0 0 0); } }
+@keyframes glitchSweep { 0% { background-position: -100% 0; } 100% { background-position: 200% 0; } }
+
+/* ---- CONTROLES FNAF ---- */
+.fnaf-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; padding: 0 24px; z-index: 20; justify-content: center; }
+.fnaf-btn { flex: 1; min-width: 140px; max-width: 180px; min-height: 48px; background: linear-gradient(180deg, #1a1a2e 0%, #0d0d15 100%); border: 2px solid #2a2a3e; border-radius: 8px; color: #d0d0d8; font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; user-select: none; touch-action: none; position: relative; overflow: hidden; transition: all 0.1s ease; }
+.fnaf-btn:active { transform: scale(0.96); }
+.fnaf-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.fnaf-btn.btn-hide { border-color: #06b6d4; box-shadow: 0 0 15px rgba(6,182,212,0.2); }
+.fnaf-btn.btn-hide.active { background: linear-gradient(180deg, rgba(6,182,212,0.3) 0%, rgba(6,182,212,0.1) 100%); border-color: #67e8f9; box-shadow: 0 0 25px rgba(6,182,212,0.5), inset 0 0 20px rgba(6,182,212,0.2); animation: btnPulse 0.8s ease-in-out infinite alternate; }
+@keyframes btnPulse { from { box-shadow: 0 0 25px rgba(6,182,212,0.5), inset 0 0 20px rgba(6,182,212,0.2); } to { box-shadow: 0 0 35px rgba(6,182,212,0.8), inset 0 0 30px rgba(6,182,212,0.3); } }
+.fnaf-btn.btn-flash { border-color: #fbbf24; box-shadow: 0 0 15px rgba(251,191,36,0.2); }
+.fnaf-btn.btn-flash:active:not(:disabled) { background: linear-gradient(180deg, rgba(251,191,36,0.4) 0%, rgba(251,191,36,0.1) 100%); border-color: #fff; box-shadow: 0 0 30px #fbbf24, inset 0 0 20px rgba(251,191,36,0.3); }
+.fnaf-btn.btn-wind { border-color: #f9a8d4; box-shadow: 0 0 15px rgba(236,72,153,0.2); }
+.fnaf-btn.btn-wind:active:not(:disabled) { background: linear-gradient(180deg, rgba(236,72,153,0.4) 0%, rgba(236,72,153,0.1) 100%); border-color: #fff; box-shadow: 0 0 30px #f9a8d4, inset 0 0 20px rgba(236,72,153,0.3); }
+.btn-key { font-size: 10px; opacity: 0.55; font-weight: 400; text-transform: lowercase; }
+.fnaf-btn.btn-extract { border-color: #fde68a; box-shadow: 0 0 15px rgba(253,230,138,0.2); }
+.fnaf-btn.btn-extract.active { background: linear-gradient(180deg, rgba(253,230,138,0.3) 0%, rgba(253,230,138,0.1) 100%); border-color: #fde68a; box-shadow: 0 0 25px rgba(253,230,138,0.5), inset 0 0 20px rgba(253,230,138,0.2); animation: btnPulse 0.8s ease-in-out infinite alternate; }
+.fnaf-btn.btn-extract:active:not(:disabled) { background: linear-gradient(180deg, rgba(253,230,138,0.5) 0%, rgba(253,230,138,0.2) 100%); border-color: #fff; box-shadow: 0 0 30px #fde68a, inset 0 0 20px rgba(253,230,138,0.3); }
+
+/* ---- BOTÓN RECARGA BATERÍA ---- */
+.fnaf-btn.btn-recharge { border-color: #06b6d4; box-shadow: 0 0 15px rgba(6,182,212,0.2); }
+.fnaf-btn.btn-recharge.active { background: linear-gradient(180deg, rgba(6,182,212,0.3) 0%, rgba(6,182,212,0.1) 100%); border-color: #67e8f9; box-shadow: 0 0 25px rgba(6,182,212,0.5), inset 0 0 20px rgba(6,182,212,0.2); animation: btnPulse 0.8s ease-in-out infinite alternate; }
+.fnaf-btn.btn-recharge:active:not(:disabled) { background: linear-gradient(180deg, rgba(6,182,212,0.5) 0%, rgba(6,182,212,0.2) 100%); border-color: #fff; box-shadow: 0 0 30px #06b6d4, inset 0 0 20px rgba(6,182,212,0.3); }
+
+/* ---- KIFTY CONTAINER (silueta felina) ---- */
+.kifty-container { position: relative; width: 320px; height: 280px; transform-style: preserve-3d; transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); filter: drop-shadow(0 0 40px currentColor); }
+.kifty-container.idle { animation: containerBreathe 4s ease-in-out infinite; }
+.kifty-container.charge { transform: translateZ(120px) scale(1.35); filter: drop-shadow(0 0 60px #fff) drop-shadow(0 0 100px rgba(255,255,255,0.3)); animation: chargeJitter 0.08s infinite alternate; }
+.kifty-container.hunt { transform: translateZ(180px) scale(1.6); filter: drop-shadow(0 0 80px #fde68a) drop-shadow(0 0 150px rgba(253,230,138,0.5)); animation: huntPulseContainer 0.3s ease-in-out infinite alternate; }
+.kifty-container.overtime { animation: overtimePulse 0.5s ease-in-out infinite alternate; }
+@keyframes overtimePulse { 0% { filter: drop-shadow(0 0 40px #fde68a) drop-shadow(0 0 80px rgba(253,230,138,0.3)); } 100% { filter: drop-shadow(0 0 80px #fde68a) drop-shadow(0 0 160px rgba(253,230,138,0.6)); } }
+
+.kifty-silhouette { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kifty-silhouette svg { width: 100%; height: 100%; filter: drop-shadow(0 0 20px rgba(0,0,0,1)); }
+
+.kifty-eyes { position: absolute; top: 28%; left: 50%; transform: translateX(-50%); width: 200px; height: 110px; pointer-events: none; z-index: 5; }
+.kifty-eyes .eye { width: 65px; height: 80px; }
+.kifty-eyes .eye-left { left: 8%; }
+.kifty-eyes .eye-right { right: 8%; }
+
+/* ---- EXTRACCIÓN BAR ---- */
+.extraction-bar { width: 100%; max-width: 480px; margin: 8px 0 16px; padding: 0 16px; }
+.extraction-label { font-size: 11px; color: #fde68a; letter-spacing: 0.15em; text-transform: uppercase; text-align: center; margin-bottom: 6px; font-weight: 600; }
+.extraction-track { height: 14px; background: #0d0d15; border: 1px solid #2a2a3e; border-radius: 7px; overflow: hidden; position: relative; }
+.extraction-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #fde68a, #fbbf24, #f9a8d4); border-radius: 6px; transition: width 0.1s linear; box-shadow: 0 0 15px #fde68a, inset 0 0 10px rgba(253,230,138,0.3); }
+.extraction-percent { text-align: center; margin-top: 6px; font-size: 14px; font-weight: 700; color: #fde68a; text-shadow: 0 0 10px #fde68a; font-variant-numeric: tabular-nums; }
+
+/* ---- FLASH COUNTER ---- */
+.flash-counter { position: absolute; top: 60px; right: 24px; z-index: 25; font-size: 12px; font-weight: 700; color: #fde68a; letter-spacing: 0.1em; background: rgba(5,5,8,0.9); padding: 6px 12px; border: 1px solid #2a2a3e; border-radius: 6px; text-shadow: 0 0 8px #fde68a; font-variant-numeric: tabular-nums; }
+.flash-counter.warning { color: #fbbf24; border-color: #fbbf24; text-shadow: 0 0 8px #fbbf24; animation: flashCounterPulse 0.5s ease-in-out infinite alternate; }
+.flash-counter.danger { color: #dc2626; border-color: #dc2626; text-shadow: 0 0 8px #dc2626; animation: flashCounterPulse 0.2s ease-in-out infinite alternate; }
+@keyframes flashCounterPulse { from { opacity: 1; } to { opacity: 0.6; } }
+
+/* ---- KIFTY DIALOG ---- */
+.kifty-dialog { min-height: 3.5em; width: 85%; max-width: 520px; font-size: 14px; line-height: 1.5; text-align: center; color: #6a6a78; letter-spacing: 0.02em; position: relative; z-index: 10; padding: 8px; font-family: var(--font-mono); }
+.kifty-dialog.glitch { color: #fde68a; text-shadow: 2px 0 0 #67e8f9, -2px 0 0 #f9a8d4; animation: textGlitch 0.04s infinite alternate; background: linear-gradient(90deg, transparent 40%, rgba(253,230,138,0.08) 50%, transparent 60%); background-size: 200% 100%; animation: textGlitch, glitchSweep 1s linear infinite; }
+
+/* ---- CAJA DE MÚSICA ---- */
+.music-box { position: absolute; bottom: 20px; right: 20px; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: auto; }
+.music-box-meter { position: relative; width: 56px; height: 56px; }
+.music-box-svg { width: 100%; height: 100%; transform: rotate(-90deg); filter: drop-shadow(0 0 8px #f9a8d4); }
+.music-box-bg { fill: none; stroke: #1a1a2e; stroke-width: 4; }
+.music-box-fill { fill: none; stroke: url(#musicGradient); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.2s linear; filter: drop-shadow(0 0 6px #f9a8d4); }
+.music-box-icon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.music-box-icon svg { width: 28px; height: 28px; animation: musicIconPulse 2s ease-in-out infinite; }
+@keyframes musicIconPulse { 0%,100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.1); opacity: 1; } }
+.music-box-label { font-size: 9px; color: #6a6a78; letter-spacing: 0.08em; text-transform: uppercase; text-align: right; white-space: nowrap; }
+.music-box.warning .music-box-fill { animation: musicPulse 0.5s ease-in-out infinite alternate; }
+@keyframes musicPulse { from { filter: drop-shadow(0 0 6px #f9a8d4); } to { filter: drop-shadow(0 0 15px #c084fc); } }
+
+@keyframes overtimeBlink { 0% { color: #fde68a; text-shadow: 0 0 10px #fde68a, 0 0 20px #fde68a; } 100% { color: #dc2626; text-shadow: 0 0 15px #dc2626, 0 0 30px #dc2626; } }
+
+/* ---- GAME OVER ---- */
+.fnaf-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.95); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-family: var(--font-mono); }
+.fnaf-overlay.show { display: flex; }
+.overlay-static { position: absolute; inset: 0; opacity: 0.2; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); animation: staticMove 0.08s infinite; }
+@keyframes staticMove { 0% { transform: translate(0,0); } 25% { transform: translate(3px,2px); } 50% { transform: translate(-2px,3px); } 75% { transform: translate(2px,-2px); } 100% { transform: translate(0,0); } }
+.overlay-text { position: relative; z-index: 2; font-size: 18px; color: #dc2626; text-align: center; max-width: 90%; line-height: 1.4; text-shadow: 0 0 20px #dc2626, 3px 0 0 #67e8f9, -3px 0 0 #f9a8d4; animation: glitchText 0.06s infinite alternate; }
+@keyframes glitchText { 0% { transform: translateX(-3px) skewX(-3deg); } 100% { transform: translateX(3px) skewX(3deg); } }
+.overlay-sub { position: relative; z-index: 2; color: #6a6a78; font-size: 12px; letter-spacing: 0.1em; }
+.btn-retry { position: relative; z-index: 2; padding: 8px 24px; background: transparent; border: 2px solid #dc2626; color: #dc2626; font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: all 0.15s ease; }
+.btn-retry:hover, .btn-retry:active { background: #dc2626; color: #000; box-shadow: 0 0 20px #dc2626; }
+
+/* ---- VICTORIA 6 AM (overlay breve) ---- */
+.victory-overlay { position: fixed; inset: 0; z-index: 300; background: radial-gradient(ellipse at center, #0a0a15 0%, #000 100%); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-family: var(--font-mono); }
+.victory-overlay.show { display: flex; }
+.victory-time { font-size: 48px; font-weight: 700; color: #fde68a; letter-spacing: 0.3em; text-shadow: 0 0 40px #fde68a, 0 0 80px rgba(253,230,138,0.3); animation: victoryPulse 1.5s ease-in-out infinite alternate; }
+@keyframes victoryPulse { from { text-shadow: 0 0 40px #fde68a, 0 0 80px rgba(253,230,138,0.3); } to { text-shadow: 0 0 60px #fde68a, 0 0 120px rgba(253,230,138,0.5), 0 0 160px rgba(253,230,138,0.2); } }
+.victory-text { color: #67e8f9; font-size: 14px; letter-spacing: 0.1em; text-align: center; max-width: 80%; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 480px) {
+  .console-wrap { width: 100vw; height: 100vh; border-radius: 0; max-height: 100vh; }
+  .console-output { font-size: 13px; padding: var(--gap-md) var(--gap-lg); }
+  .resource-bar { width: 110px; }
+  .kifty-container { width: 260px; height: 220px; }
+  .kifty-eyes { width: 160px; height: 90px; }
+  .kifty-eyes .eye { width: 50px; height: 60px; }
+  .fnaf-btn { min-width: 110px; max-width: 130px; min-height: 44px; font-size: 10px; }
+  .vent { width: 100px; height: 100px; }
+  .desk-fan { width: 55px; height: 55px; bottom: 60px; }
+  .security-monitor { width: 90px; height: 55px; bottom: 60px; }
+  .music-box { bottom: 10px; right: 10px; }
+  .music-box-meter { width: 48px; height: 48px; }
+  .extraction-bar { max-width: 100%; padding: 0 8px; }
+  .flash-counter { top: 55px; right: 12px; font-size: 10px; padding: 4px 8px; }
+  .extraction-label { font-size: 10px; }
+  .extraction-percent { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+<!-- Canvas partículas oníricas (aparecen con blend) -->
+<canvas id="dream-canvas" aria-hidden="true"></canvas>
+
+<!-- ============================================================
+     CONSOLA CENTRAL ATMOSFÉRICA
+     ============================================================ -->
+<main class="console-wrap" id="console-wrap" role="application" aria-label="Terminal SEÑAL_00">
+  <header class="console-header">
+    <div class="console-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span class="console-title">señal_00 // nodo activo</span>
+    <div style="width: 40px;"></div>
+  </header>
+  <section class="console-output" id="cmd-output" aria-live="polite" aria-atomic="false"></section>
+  <footer class="console-input-line">
+    <span class="prompt" id="cmd-prompt" aria-hidden="true">SEÑAL_00></span>
+    <input type="text" id="cmd-input" autocomplete="off" spellcheck="false" aria-label="Línea de comandos" placeholder="">
+    <span class="typewriter-cursor" aria-hidden="true"></span>
+  </footer>
+</main>
+
+<!-- ============================================================
+     FNAF MINIJUEGO - EXTRACCIÓN DE OJO / KIFTY
+     ============================================================ -->
+<div class="fnaf-screen" id="fnaf-screen" role="region" aria-label="Ejecutando tnay.exe - Extracción de Ojo">
+  <div class="office-bg" aria-hidden="true">
+    <div class="hallway" aria-hidden="true"><div class="floor-lines" aria-hidden="true"></div></div>
+    <div class="vent left" aria-hidden="true"><div class="vent-grill"><svg class="vent-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v18M3 12h18"/></svg></div></div>
+    <div class="vent right" aria-hidden="true"><div class="vent-grill"><svg class="vent-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v18M3 12h18"/></svg></div></div>
+    <div class="desk" aria-hidden="true">
+      <div class="desk-surface" aria-hidden="true"></div>
+      <div class="desk-fan" aria-hidden="true"><div class="fan-body"><div class="fan-blades"><div class="fan-blade"></div><div class="fan-blade"></div><div class="fan-blade"></div><div class="fan-blade"></div></div></div></div>
+      <div class="security-monitor" aria-hidden="true"><div class="monitor-frame"><div class="monitor-screen"><div class="monitor-scanlines"></div><div class="monitor-static"></div></div><div class="monitor-led"></div></div></div>
+      <div class="tnay-sticker" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:100%;height:100%"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"/><path d="M12 6v6l4 2"/></svg></div>
+    </div>
+  </div>
+
+  <div class="fnaf-hud">
+    <div class="hud-night">NOCHE 1</div>
+    <div class="hud-time" id="hud-time">12:00 AM</div>
+    <div class="hud-resources">
+      <div class="resource-bars">
+        <div class="resource-bar fill-oxygen" id="oxygen-bar"><div class="bar-fill" id="oxygen-fill"></div><span class="bar-label">OXIGENO</span></div>
+        <div class="resource-bar fill-battery" id="battery-bar"><div class="bar-fill" id="battery-fill"></div><span class="bar-label">BATERIA</span></div>
+        <div class="resource-bar fill-music" id="music-bar"><div class="bar-fill" id="music-fill"></div><span class="bar-label">MUSICA</span></div>
+      </div>
+      <button class="fnaf-btn btn-recharge" id="btn-recharge" aria-label="Recargar batería (mantener)" touch-action="none" disabled><span>RECARGAR BATERÍA</span><span class="btn-key">[mantener]</span></button>
+    </div>
+
+    <!-- Contador flash por hora -->
+    <div class="flash-counter" id="flash-counter" aria-live="polite">ALERTA FLASH: 0/3</div>
+  </div>
+
+  <div class="fnaf-center">
+    <!-- Contenedor KIFTY (nueva silueta felina) -->
+    <div class="kifty-container idle" id="kifty-container">
+      <div class="kifty-silhouette" aria-hidden="true">
+        <svg viewBox="0 0 320 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Sombra base -->
+          <ellipse cx="160" cy="260" rx="90" ry="18" fill="#000" fill-opacity="0.3"/>
+          <!-- Cuerpo felino agachado -->
+          <path d="M160 240 Q110 200 80 140 Q70 100 95 70 Q120 40 160 35 Q200 40 225 70 Q250 100 240 140 Q210 200 160 240" fill="#080810" stroke="#1a1a2e" stroke-width="1.5"/>
+          <!-- Orejas felinas puntiagudas y desgastadas -->
+          <path d="M95 70 Q80 30 110 20 Q120 10 140 30 Q130 50 115 70" fill="#080810" stroke="#1a1a2e" stroke-width="1.5"/>
+          <path d="M225 70 Q240 30 210 20 Q200 10 180 30 Q190 50 205 70" fill="#080810" stroke="#1a1a2e" stroke-width="1.5"/>
+          <!-- Detalles orejas rotas -->
+          <path d="M100 50 Q90 40 95 35" stroke="#2a2a3e" stroke-width="1" stroke-linecap="round"/>
+          <path d="M220 50 Q230 40 225 35" stroke="#2a2a3e" stroke-width="1" stroke-linecap="round"/>
+          <!-- Hocico felino -->
+          <ellipse cx="160" cy="170" rx="45" ry="28" fill="#0a0a12" stroke="#1a1a2e" stroke-width="1"/>
+          <!-- Nariz felina -->
+          <path d="M160 160 Q156 155 160 150 Q164 155 160 160" fill="#050508" stroke="#1a1a2e" stroke-width="1"/>
+          <!-- Bigotes sugeridos -->
+          <g stroke="#2a2a3e" stroke-width="0.8" opacity="0.4">
+            <path d="M120 165 Q100 160 90 165"/>
+            <path d="M115 175 Q90 175 80 180"/>
+            <path d="M200 165 Q220 160 230 165"/>
+            <path d="M205 175 Q230 175 240 180"/>
+          </g>
+        </svg>
+      </div>
+      <!-- Ojos de KIFTY -->
+      <div class="kifty-eyes" id="kifty-eyes" aria-hidden="true">
+        <div class="eye-pair">
+          <div class="eye state-neutral" id="kifty-eye-left"><div class="eye-static"></div></div>
+          <div class="eye state-neutral" id="kifty-eye-right"><div class="eye-static"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra de extracción del ojo -->
+    <div class="extraction-bar" id="extraction-bar" aria-live="polite">
+      <div class="extraction-label">EXTRACCIÓN DE OJO</div>
+      <div class="extraction-track">
+        <div class="extraction-fill" id="extraction-fill"></div>
+      </div>
+      <div class="extraction-percent" id="extraction-percent">0%</div>
+    </div>
+
+    <div class="kifty-dialog" id="kifty-dialog" aria-live="polite" role="status">...</div>
+
+    <div class="fnaf-controls">
+      <button class="fnaf-btn btn-hide" id="btn-hide" aria-label="Esconderse (mantener)" touch-action="none"><span>ESCONDERSE</span><span class="btn-key">[mantener]</span></button>
+      <button class="fnaf-btn btn-flash" id="btn-flash" aria-label="Flash linterna (clic rapido)" disabled><span>FLASH LINTERNA</span><span class="btn-key">[clic]</span></button>
+      <button class="fnaf-btn btn-wind" id="btn-wind" aria-label="Dar cuerda (mantener)" touch-action="none"><span>DAR CUERDA</span><span class="btn-key">[mantener]</span></button>
+      <button class="fnaf-btn btn-extract" id="btn-extract" aria-label="Extraer ojo (mantener)" touch-action="none"><span>EXTRAER OJO</span><span class="btn-key">[mantener]</span></button>
+    </div>
+  </div>
+
+  <div class="music-box" id="music-box" aria-label="Caja de musica - The Brother">
+    <div class="music-box-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-label="Cuerda de la caja de musica">
+      <svg class="music-box-svg" viewBox="0 0 56 56">
+        <defs><linearGradient id="musicGradient" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f9a8d4"/><stop offset="100%" stop-color="#c084fc"/></linearGradient></defs>
+        <circle class="music-box-bg" cx="28" cy="28" r="24"/>
+        <circle class="music-box-fill" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="0" id="music-circle-fill"/>
+      </svg>
+      <div class="music-box-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+    </div>
+    <div class="music-box-label">CAJA MUSICA</div>
+  </div>
+</div>
+
+<!-- Intro title card - El Eco Mecánico -->
+<div class="intro-overlay" id="intro-overlay" aria-hidden="true">
+  <div class="intro-glitch" aria-hidden="true"></div>
+  <div class="intro-content">
+    <div class="intro-subtitle">FRAGMENTO I</div>
+    <div class="intro-title">EL ECO MECÁNICO</div>
+  </div>
+</div>
+
+<!-- Game Over -->
+<div class="fnaf-overlay" id="gameover-overlay" role="alertdialog" aria-modal="true">
+  <div class="overlay-static" aria-hidden="true"></div>
+  <div class="overlay-text" id="gameover-text">...</div>
+  <div class="overlay-sub">Has sido encontrado.</div>
+  <button class="btn-retry" id="btn-retry" aria-label="Reintentar noche">REINTENTAR NOCHE</button>
+</div>
+
+<!-- Victoria 6 AM (overlay breve) -->
+<div class="victory-overlay" id="victory-overlay" role="region" aria-label="Ejecucion completada">
+  <div class="victory-time" id="victory-time">6:00 AM</div>
+  <div class="victory-text">La noche ha terminado. El eco se calma.</div>
+</div>
+
+<script>
+/* ============================================================
+   SISTEMA DE ARCHIVOS VIRTUAL (VFS) - Lógica completa intacta
+   ============================================================ */
+const VFS = {
+  files: {
+    'nota_00.txt': { size: 212, date: '1995-06-15', type: 'TXT', content: 'La señal no viene de afuera.\nViene de lo que olvidamos cerrar.\n— K.V.L.' },
+    'tnay.exe': { size: 1024576, date: '1995-10-31', type: 'EXE', restricted: false },
+    'archivo_02.html': { size: 87432, date: '2024-01-15', type: 'HTML', restricted: true, key: '1995', url: 'archivo_02.html' },
+    'archivo_03.html': { size: 91245, date: '2024-02-20', type: 'HTML', restricted: true, key: 'VENTANA', url: 'archivo_03.html' },
+    'nexo_final.html': { size: 4096, date: '2026-12-25', type: 'SYS', restricted: true, key: 'UMBRAL', url: 'nexo_final.html', minPieces: 3 }
+  },
+  state: { pieces: [], looseStrings: [], visited: [], blendLevel: 0 },
+
+  init() {
+    try { const s = localStorage.getItem('cmd_state'); if (s) { const p = JSON.parse(s); this.state = { ...this.state, ...p }; } } catch(e) {}
+    this.applyBlend();
+  },
+  save() { try { localStorage.setItem('cmd_state', JSON.stringify(this.state)); } catch(e) {} },
+  applyBlend() {
+    document.body.style.setProperty('--blend', this.state.blendLevel * 0.25);
+    document.body.classList.toggle('blending', this.state.blendLevel > 0);
+    document.body.classList.toggle('dreaming', this.state.blendLevel > 1);
+    document.body.classList.toggle('merged', this.state.blendLevel > 2);
+    // Actualizar título de consola según nivel de fusión
+    const title = document.querySelector('.console-title');
+    if (title) {
+      if (this.state.blendLevel === 0) title.textContent = 'señal_00 // nodo activo';
+      else if (this.state.blendLevel === 1) title.textContent = 'señal_00 // eco residual';
+      else if (this.state.blendLevel === 2) title.textContent = 'señal_00 // sueño en curso';
+      else if (this.state.blendLevel >= 3) title.textContent = 'señal_00 // umbral del nexo';
+    }
+    // Resplandor sutil en el borde cuando blendLevel >= 2
+    const wrap = document.getElementById('console-wrap');
+    if (wrap) {
+      if (this.state.blendLevel >= 2) wrap.classList.add('blend-glow');
+      else wrap.classList.remove('blend-glow');
+    }
+  },
+  addPiece(name, displayName, blendIncrease = 1) {
+    if (!this.state.pieces.includes(name)) {
+      this.state.pieces.push(name);
+      this.state.blendLevel = Math.min(4, this.state.blendLevel + blendIncrease);
+      this.applyBlend(); this.save(); return true;
+    }
+    return false;
+  },
+  addLooseString(str) { if (!this.state.looseStrings.includes(str)) { this.state.looseStrings.push(str); this.save(); return true; } return false; },
+  markVisited(file) { if (!this.state.visited.includes(file)) { this.state.visited.push(file); this.save(); } },
+  canAccess(file) { const f = this.files[file]; if (!f) return false; if (f.sealed) return this.state.pieces.length >= f.piecesRequired; if (f.restricted) return this.state.looseStrings.includes(f.key); return true; },
+  getAccessHint(file) { const f = this.files[file]; if (!f) return 'ARCHIVO NO ENCONTRADO'; if (f.sealed) return `SISTEMA SELLADO - ${this.state.pieces.length}/4 PIEZAS`; if (f.restricted) return `ACCESO RESTRINGIDO - Requiere clave: ${f.key}`; return ''; }
+};
+
+/* ============================================================
+   ELEMENTOS DOM
+   ============================================================ */
+const $ = {
+  canvas: document.getElementById('dream-canvas'),
+  output: document.getElementById('cmd-output'),
+  input: document.getElementById('cmd-input'),
+  prompt: document.getElementById('cmd-prompt'),
+  body: document.body,
+  wrap: document.getElementById('console-wrap'),
+  // FNAF - nuevos elementos
+  fnafScreen: document.getElementById('fnaf-screen'),
+  hudTime: document.getElementById('hud-time'),
+  oxygenFill: document.getElementById('oxygen-fill'), oxygenBar: document.getElementById('oxygen-bar'),
+  batteryFill: document.getElementById('battery-fill'), batteryBar: document.getElementById('battery-bar'),
+  musicFill: document.getElementById('music-fill'), musicBar: document.getElementById('music-bar'),
+  musicCircleFill: document.getElementById('music-circle-fill'), musicBox: document.getElementById('music-box'),
+  kiftyContainer: document.getElementById('kifty-container'),
+  kiftyEyeLeft: document.getElementById('kifty-eye-left'), kiftyEyeRight: document.getElementById('kifty-eye-right'),
+  kiftyDialog: document.getElementById('kifty-dialog'),
+  extractionFill: document.getElementById('extraction-fill'), extractionPercent: document.getElementById('extraction-percent'),
+  flashCounter: document.getElementById('flash-counter'),
+  btnHide: document.getElementById('btn-hide'), btnFlash: document.getElementById('btn-flash'), btnWind: document.getElementById('btn-wind'), btnExtract: document.getElementById('btn-extract'), btnRecharge: document.getElementById('btn-recharge'),
+  gameoverOverlay: document.getElementById('gameover-overlay'),
+  gameoverText: document.getElementById('gameover-text'), btnRetry: document.getElementById('btn-retry'),
+  victoryOverlay: document.getElementById('victory-overlay'), victoryTime: document.getElementById('victory-time'),
+  introOverlay: document.getElementById('intro-overlay')
+};
+
+/* ============================================================
+   PARTÍCULAS ONÍRICAS (fondo)
+   ============================================================ */
+const Particles = (() => {
+  let ctx, w, h, particles = [], animId;
+  const MAX = 50;
+  const COLORS = ['rgba(125,211,252,0.6)','rgba(251,207,232,0.6)','rgba(253,230,138,0.5)','rgba(192,132,252,0.5)'];
+  function init() { const c = $.canvas; ctx = c.getContext('2d'); resize(); window.addEventListener('resize', resize, {passive:true}); spawn(); loop(); }
+  function resize() { w = $.canvas.width = innerWidth; h = $.canvas.height = innerHeight; }
+  function spawn() { for(let i=0;i<MAX;i++) particles.push(create(true)); }
+  function create(randomY) { return { x:Math.random()*w, y:randomY?Math.random()*h:h+20, r:Math.random()*1.5+0.5, vx:(Math.random()-0.5)*0.2, vy:-(Math.random()*0.25+0.05), vxBase:(Math.random()-0.5)*0.2, sway:Math.random()*Math.PI*2, swaySpeed:0.002+Math.random()*0.003, color:COLORS[Math.floor(Math.random()*COLORS.length)], life:1, decay:Math.random()*0.0005+0.0002 }; }
+  function loop() { if(!ctx) return; ctx.clearRect(0,0,w,h); if(particles.length<MAX && Math.random()<0.04) particles.push(create()); for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.sway+=p.swaySpeed; p.x+=p.vx + Math.sin(p.sway)*0.3; p.y+=p.vy; p.life-=p.decay; if(p.life<=0||p.y<-20||p.x<-20||p.x>w+20){ particles.splice(i,1); continue; } ctx.beginPath(); ctx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2); ctx.fillStyle=p.color.replace('0.6)',`${0.6*p.life})`).replace('0.5)',`${0.5*p.life})`); ctx.fill(); } animId=requestAnimationFrame(loop); }
+  function stop(){ cancelAnimationFrame(animId); }
+  return {init,stop};
+})();
+
+/* ============================================================
+   UTILIDADES CONSOLA
+   ============================================================ */
+function print(text, className = 'output') { const el = document.createElement('div'); el.className = `cmd-line ${className}`; el.textContent = text; $.output.appendChild(el); $.output.scrollTop = $.output.scrollHeight; }
+function printError(text) { print(text, 'error'); }
+function printSuccess(text) { print(text, 'success'); }
+function printSystem(text) { print(text, 'system'); }
+function printDream(text) { print(text, 'dream'); }
+function printEcho(text) { print(text, 'echo'); }
+function clearOutput() { $.output.innerHTML = ''; }
+function setPrompt(path = 'SEÑAL_00') { $.prompt.textContent = `${path}>`; }
+
+/* ============================================================
+   COMANDOS (lógica intacta)
+   ============================================================ */
+const Commands = {
+  help: {
+    desc: 'Muestra lista de comandos del sistema',
+    usage: 'help',
+    exec() {
+      print('', 'output');
+      print('COMANDOS DEL SISTEMA SEÑAL_00', 'system');
+      print('════════════════════════════════', 'system');
+      print('', 'output');
+      [
+        ['dir', 'Lista el contenido del directorio actual'],
+        ['leer <archivo>', 'Muestra el contenido de un archivo de texto'],
+        ['ejecutar <archivo>', 'Ejecuta un programa (.exe)'],
+        ['abrir <archivo> [clave]', 'Abre un archivo restringido con clave opcional'],
+        ['inventario', 'Muestra objetos y claves recolectadas'],
+        ['cls', 'Limpia la pantalla'],
+        ['ayuda', 'Alias de help'],
+        ['salir', 'Cierra la terminal (no recomendado)']
+      ].forEach(([cmd, desc]) => print(`  ${cmd.padEnd(22)} ${desc}`, 'output'));
+      print('', 'output');
+      print('Escribe el nombre del comando sin argumentos para ver su sintaxis.', 'dim');
+    }
+  },
+  dir: {
+    desc: 'Lista archivos del directorio',
+    usage: 'dir',
+    exec() {
+      print('', 'output');
+      print(' Directorio de SEÑAL_00', 'system');
+      print('', 'output');
+      print(' FECHA       HORA     TAMAÑO      NOMBRE', 'dim');
+      print(' ─────────────────────────────────────────────', 'dim');
+      Object.entries(VFS.files).forEach(([name, f]) => {
+        const dateStr = f.date === '--' ? '  --/--/----' : ` ${f.date.replace(/-/g,'/')}`;
+        const timeStr = '  00:00';
+        const sizeStr = f.size === 0 ? '        <DIR>' : ` ${f.size.toLocaleString().padStart(10)}`;
+        const restricted = (f.restricted || f.sealed) ? ' [ACCESO RESTRINGIDO]' : '';
+        const sealed = f.sealed ? ` [SISTEMA SELLADO - ${VFS.state.pieces.length}/4 PIEZAS]` : '';
+        print(`${dateStr}${timeStr}${sizeStr} ${name}${restricted}${sealed}`, 'output');
+      });
+      print('', 'output');
+      print(` ${Object.keys(VFS.files).length} archivo(s)`, 'dim');
+    }
+  },
+  leer: {
+    desc: 'Lee un archivo de texto',
+    usage: 'leer <archivo>',
+    exec(args) { if (!args.length) { printError(`Sintaxis: ${this.usage}`); return; } const file = args[0].toLowerCase(); const f = VFS.files[file]; if (!f) { printError(`El sistema no puede encontrar el archivo: ${file}`); return; } if (f.type !== 'TXT') { printError(`${file} no es un archivo de texto legible.`); return; } print('', 'output'); print(`--- ${file} ---`, 'system'); print(f.content, 'output'); print('--- FIN ---', 'system'); VFS.markVisited(file);
+      // Nota 00 revela el eco de origen cuando se han reunido las otras 3 piezas
+      if (file === 'nota_00.txt' && VFS.state.pieces.length >= 3 && !VFS.state.pieces.includes('ECO_ORIGEN')) {
+        VFS.addPiece('ECO_ORIGEN', 'ECO DE ORIGEN', 1);
+        printDream('[ESTADO DE MEMORIA: 4/4] El eco de origen se ha reensamblado.');
+        printSuccess('[SISTEMA] El nexo está abierto. Acceso a nexo_final.html concedido.');
+      }
+      }
+  },
+  ejecutar: {
+    desc: 'Ejecuta un programa',
+    usage: 'ejecutar <archivo>',
+    exec(args) { if (!args.length) { printError(`Sintaxis: ${this.usage}`); return; } const file = args[0].toLowerCase(); const f = VFS.files[file]; if (!f) { printError(`El sistema no puede encontrar el archivo: ${file}`); return; } if (f.type !== 'EXE') { printError(`${file} no es un ejecutable valido.`); return; } if (file === 'tnay.exe') { print('', 'output'); printSystem(`Iniciando ${file}...`); printSystem('Cargando recursos...'); printSystem('Inicializando motor de simulacion...'); print('', 'output'); if (!introShown) { introShown = true; showIntro(startFNAF); } else { setTimeout(() => startFNAF(), 800); } } }
+  },
+  abrir: {
+    desc: 'Abre un archivo restringido (HTML, SYS)',
+    usage: 'abrir <archivo> [clave]',
+    exec(args) {
+      if (!args.length) { printError(`Sintaxis: ${this.usage}`); return; }
+      const file = args[0].toLowerCase(); const key = args[1]; const f = VFS.files[file];
+      if (!f) { printError(`El sistema no puede encontrar el archivo: ${file}`); return; }
+      if (f.minPieces && VFS.state.pieces.length < f.minPieces) { printError('[NEXO INESTABLE] Se requieren al menos ' + f.minPieces + ' fragmentos.'); return; }
+      if (!f.restricted) { printError(`${file} no requiere autorizacion. Use 'ejecutar' para .exe o 'leer' para .txt`); return; }
+      if (!key) { printError('ACCESO DENEGADO. Se requiere clave de autorizacion.'); printError(`Uso: abrir ${file} [clave]`); return; }
+      if (key.toUpperCase() === f.key.toUpperCase()) { printSuccess(`[ACCESO CONCEDIDO] Redirigiendo a ${file}...`); VFS.markVisited(file); setTimeout(() => window.location.href = f.url, 500); } else { printError('CLAVE INCORRECTA. Acceso denegado.'); }
+    }
+  },
+  inventario: {
+    desc: 'Muestra objetos y claves recolectadas',
+    usage: 'inventario',
+    exec() {
+      print('', 'output'); print(' INVENTARIO DEL SISTEMA', 'system'); print(' ══════════════════════', 'system'); print('', 'output');
+      if (VFS.state.pieces.length === 0 && VFS.state.looseStrings.length === 0) { print('  (vacio)', 'dim'); }
+      else {
+        if (VFS.state.pieces.length) { print('  [PIEZAS]', 'success'); VFS.state.pieces.forEach(p => { const d = p === 'OJO_DE_SPRING_YEKO' ? 'OJO DE SPRING YEKO' : p; print(`    > ${d}`, 'piece'); }); print('', 'output'); }
+        if (VFS.state.looseStrings.length) { print('  [CADENAS SUELTAS / CLAVES]', 'success'); VFS.state.looseStrings.forEach(s => print(`    > ${s}`, 'key')); print('', 'output'); }
+        if (VFS.state.visited.length) { print('  [ARCHIVOS ACCEDIDOS]', 'dim'); VFS.state.visited.forEach(v => print(`    > ${v}`, 'dim')); }
+      }
+      print('', 'output'); print(` Progreso de fusion: ${VFS.state.blendLevel}/4`, 'dim');
+    }
+  },
+  cls: { desc: 'Limpia la pantalla', usage: 'cls', exec() { clearOutput(); } },
+  salir: { desc: 'Cierra la terminal', usage: 'salir', exec() { printError('ADVERTENCIA: La conexion con la señal se perdera.'); printError('¿Seguro que desea salir? (s/n)'); $.input.dataset.confirmExit = 'true'; } }
+};
+Commands.ayuda = Commands.help;
+
+/* ============================================================
+   PARSER / EJECUCIÓN
+   ============================================================ */
+function parseInput(raw) { const t = raw.trim(); if (!t) return null; const p = t.split(/\s+/); return { cmd: p[0].toLowerCase(), args: p.slice(1) }; }
+function executeCommand(cmdName, args) {
+  if ($.input.dataset.confirmExit === 'true') { delete $.input.dataset.confirmExit; if (args[0]?.toLowerCase() === 's') { printError('Cerrando conexion...'); setTimeout(() => window.close(), 1000); } else { printSuccess('Operacion cancelada. Conexion mantenida.'); } return; }
+  const cmd = Commands[cmdName];
+  if (!cmd) { printError(`'${cmdName}' no se reconoce como comando interno o externo,`); printError('programa ejecutable o archivo por lotes.'); printError('Escriba "help" para ver comandos disponibles.'); return; }
+  printEcho(`${$.prompt.textContent} ${cmdName}${args.length ? ' ' + args.join(' ') : ''}`);
+  cmd.exec(args);
+}
+
+/* ============================================================
+   WEB AUDIO - FNAF
+   ============================================================ */
+const AudioEngine = (() => {
+  let ctx, masterGain, humOsc, humGain, beepOsc, beepGain, staticNode, staticGain;
+  let humActive=false, staticActive=false;
+  function ensureCtx(){ if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)(); masterGain=ctx.createGain(); masterGain.gain.value=0.3; masterGain.connect(ctx.destination); } if(ctx.state==='suspended') ctx.resume(); }
+  function startHum(){ ensureCtx(); if(humActive) return; humOsc=ctx.createOscillator(); humOsc.type='sawtooth'; humOsc.frequency.value=55; humGain=ctx.createGain(); humGain.gain.value=0; humOsc.connect(humGain).connect(masterGain); humOsc.start(); humActive=true; humGain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime+2); }
+  function stopHum(){ if(!humActive) return; humGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+1); setTimeout(()=>{ humOsc.stop(); humActive=false; },1100); }
+  let beepInterval;
+  function startBeeps(){ ensureCtx(); if(beepInterval) return; beepInterval=setInterval(()=>{ if(!ctx) return; beepOsc=ctx.createOscillator(); beepOsc.type='square'; beepOsc.frequency.value=880; beepGain=ctx.createGain(); beepGain.gain.value=0; beepOsc.connect(beepGain).connect(masterGain); beepOsc.start(); beepGain.gain.setValueAtTime(0.03, ctx.currentTime); beepGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.12); beepOsc.stop(ctx.currentTime+0.15); }, 2000); }
+  function stopBeeps(){ if(beepInterval){ clearInterval(beepInterval); beepInterval=null; } }
+  function startStatic(){ ensureCtx(); if(staticActive) return; const buf=ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate); const data=buf.getChannelData(0); for(let i=0;i<buf.length;i++) data[i]=Math.random()*2-1; staticNode=ctx.createBufferSource(); staticNode.buffer=buf; staticNode.loop=true; staticGain=ctx.createGain(); staticGain.gain.value=0.015; staticNode.connect(staticGain).connect(masterGain); staticNode.start(); staticActive=true; }
+  function stopStatic(){ if(!staticActive) return; staticGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.5); setTimeout(()=>{ staticNode.stop(); staticActive=false; },600); }
+  function playJumpscare(){ ensureCtx(); const o=ctx.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(220, ctx.currentTime); o.frequency.exponentialRampToValueAtTime(55, ctx.currentTime+0.6); const g=ctx.createGain(); g.gain.setValueAtTime(0.4, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime+0.6); o.connect(g).connect(masterGain); o.start(); o.stop(ctx.currentTime+0.7); const buf=ctx.createBuffer(1, ctx.sampleRate*0.5, ctx.sampleRate); const d=buf.getChannelData(0); for(let i=0;i<buf.length;i++) d[i]=(Math.random()*2-1)*Math.exp(-i/1000); const n=ctx.createBufferSource(); n.buffer=buf; const ng=ctx.createGain(); ng.gain.value=0.25; n.connect(ng).connect(masterGain); n.start(); }
+  function playVictory(){ ensureCtx(); [523.25, 659.25, 783.99, 1046.5].forEach((f,i)=>{ const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=f; const g=ctx.createGain(); g.gain.setValueAtTime(0.07, ctx.currentTime+i*0.12); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+i*0.12+0.5); o.connect(g).connect(masterGain); o.start(ctx.currentTime+i*0.12); o.stop(ctx.currentTime+i*0.12+0.6); }); }
+  function playWind(){ ensureCtx(); const o=ctx.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(440, ctx.currentTime); o.frequency.exponentialRampToValueAtTime(880, ctx.currentTime+0.1); const g=ctx.createGain(); g.gain.setValueAtTime(0.05, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.15); o.connect(g).connect(masterGain); o.start(); o.stop(ctx.currentTime+0.2); }
+  // Sonidos de extracción mecánica
+  function playExtractStart(){ ensureCtx(); const o=ctx.createOscillator(); o.type='square'; o.frequency.setValueAtTime(120, ctx.currentTime); o.frequency.exponentialRampToValueAtTime(80, ctx.currentTime+0.5); const g=ctx.createGain(); g.gain.setValueAtTime(0.04, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime+0.5); o.connect(g).connect(masterGain); o.start(); o.stop(ctx.currentTime+0.6); }
+  function playExtractEnd(){ ensureCtx(); const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(200, ctx.currentTime); o.frequency.exponentialRampToValueAtTime(400, ctx.currentTime+0.2); const g=ctx.createGain(); g.gain.setValueAtTime(0.06, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.2); o.connect(g).connect(masterGain); o.start(); o.stop(ctx.currentTime+0.3); }
+  function playRecharge(){ ensureCtx(); const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(300, ctx.currentTime); o.frequency.linearRampToValueAtTime(700, ctx.currentTime+0.1); const g=ctx.createGain(); g.gain.setValueAtTime(0.025, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.15); o.connect(g).connect(masterGain); o.start(); o.stop(ctx.currentTime+0.18); }
+  function playIntroChord(){ ensureCtx(); const now=ctx.currentTime; [55, 82.41, 110].forEach((f,i)=>{ const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=f; const g=ctx.createGain(); g.gain.setValueAtTime(0.04, now); g.gain.exponentialRampToValueAtTime(0.001, now+1.5); o.connect(g).connect(masterGain); o.start(now); o.stop(now+1.8); }); }
+  return { startHum, stopHum, startBeeps, stopBeeps, startStatic, stopStatic, playJumpscare, playVictory, playWind, playExtractStart, playExtractEnd, playRecharge, playIntroChord };
+})();
+
+/* ============================================================
+   FNAF GAME LOGIC - EXTRACCIÓN DE OJO / KIFTY
+   ============================================================ */
+const FNAF = (() => {
+  // Estado principal
+  let gameStartTime=0, elapsed=0, currentHour=0, running=false, animId;
+  let oxygen=100, battery=100, music=100;
+  let hiding=false, winding=false, extracting=false, recharging=false, rechargeInterval=null;
+
+  // Eventos Kifty
+  let nextEventAt=0, eventActive=false, eventType=null, eventEndAt=0, reactionDeadline=0;
+  let lastDialog='', lastNeutralDialog='';
+  let huntFlashed=false;
+
+  // Extracción de ojo
+  let extraction=0;                    // 0-100
+  const EXTRACTION_TARGET = 100;
+  const EXTRACTION_RATE = 0.75;        // 0.75%/seg → ~133 seg totales (~74% de la noche)
+  const EXTRACTION_DECAY = 0.25;       // 0.25%/seg retroceso al soltar
+
+  // Límite flash por hora
+  let flashCountThisHour=0;
+  const MAX_FLASH_PER_HOUR = 3;
+  let lastFlashHour=-1;
+
+  // Sobrecarga (tiempo extra)
+  let overtime=false;
+
+  // Diálogos Kifty
+  const DIALOGUES = {
+    neutral: [
+      "Aléjate de él...",
+      "No dejaré que lo toques...",
+      "Él es mío...",
+      "Vete... ahora...",
+      "La oscuridad nos protege..."
+    ],
+    charge: [
+      "¡AHORA!",
+      "¡ESCONDETE!",
+      "¡3 SEGUNDOS!",
+      "¡NO RESPIRES!",
+      "¡RÁPIDO!"
+    ],
+    hunt: [
+      "Te veo...",
+      "No hay escapatoria...",
+      "La luz... me quema...",
+      "Aquí estoy...",
+      "Corre...",
+      "Te encontraré..."
+    ],
+    start: [
+      "Despierta...",
+      "Te esperaba...",
+      "Juguemos...",
+      "Una noche... larga...",
+      "Él duerme... yo vigilo..."
+    ],
+    overtime: [
+      "EL TIEMPO SE ACABÓ...",
+      "AHORA SÍ TE ATARÉ...",
+      "NO HAY ESCAPATORIA...",
+      "LA SOBRECARGA EMPIEZA..."
+    ],
+    flashLimit: [
+      "¡SUFICIENTE!",
+      "¡TE CASTIGARÉ!",
+      "¡LA LUZ TE CEGARÁ!",
+      "¡TRES VECES... BASTA!"
+    ],
+    extraction: [
+      "¡NO LO TOQUES!",
+      "¡SU OJO ES MÍO!",
+      "¡ALEJATE DE ÉL!",
+      "¡LO PROTEGERÉ!"
+    ]
+  };
+
+  const CIRCUMFERENCE = 150.8;
+  const HOUR_DURATION = 30; // segundos por hora
+  const TOTAL_DURATION = 180; // 6 horas = 180 seg
+  const OVERTIME_THRESHOLD = 180; // 6:00 AM
+
+  function setTime(){
+    const hours = ['12:00 AM','1:00 AM','2:00 AM','3:00 AM','4:00 AM','5:00 AM','6:00 AM'];
+    if(overtime){
+      $.hudTime.textContent = '06:00 AM [SOBRECARGA]';
+      $.hudTime.style.animation = 'overtimeBlink 0.8s ease-in-out infinite alternate';
+    }else{
+      $.hudTime.textContent = hours[Math.min(currentHour,6)];
+      $.hudTime.style.animation = '';
+    }
+  }
+
+  function setOxygen(v){ oxygen=Math.max(0,Math.min(100,v)); $.oxygenFill.style.width=`${oxygen}%`; $.oxygenBar.classList.toggle('warning', oxygen<25); if(oxygen<=0 && hiding){ hiding=false; $.btnHide.classList.remove('active'); failEvent('oxygen'); } }
+  function setBattery(v){ battery=Math.max(0,Math.min(100,v)); $.batteryFill.style.width=`${battery}%`; $.batteryBar.classList.toggle('warning', battery<20); }
+  function setMusic(v){ music=Math.max(0,Math.min(100,v)); const offset=CIRCUMFERENCE*(1-music/100); $.musicCircleFill.style.strokeDashoffset=offset; $.musicFill.style.width=`${music}%`; $.musicBar.classList.toggle('warning', music<20); $.musicBox.classList.toggle('warning', music<20); if(music<=0){ failEvent('music'); } }
+  function setExtraction(v){ extraction=Math.max(0,Math.min(100,v)); $.extractionFill.style.width=`${extraction}%`; $.extractionPercent.textContent=`${Math.round(extraction)}%`; if(extraction>=EXTRACTION_TARGET){ win(); } }
+  function setFlashCounter(){ $.flashCounter.textContent=`ALERTA FLASH: ${flashCountThisHour}/${MAX_FLASH_PER_HOUR}`; $.flashCounter.className='flash-counter'; if(flashCountThisHour>=MAX_FLASH_PER_HOUR-1){ $.flashCounter.classList.add('danger'); }else if(flashCountThisHour>=MAX_FLASH_PER_HOUR-2){ $.flashCounter.classList.add('warning'); } }
+  function setEyes(state){ const cls=`state-${state}`; $.kiftyEyeLeft.className=`eye ${cls}`; $.kiftyEyeRight.className=`eye ${cls}`; $.kiftyContainer.className='kifty-container '+state; }
+  function setDialog(text, glitch=false){ $.kiftyDialog.textContent=text; $.kiftyDialog.classList.toggle('glitch', glitch); }
+  function randomDialog(arr, exclude){ let d; do{ d=arr[Math.floor(Math.random()*arr.length)]; } while(d===exclude && arr.length>1); return d; }
+  function triggerScreenShake(){ $.body.classList.add('screen-shake'); setTimeout(()=>$.body.classList.remove('screen-shake'), 200); }
+  function scheduleNextEvent(){ const baseInterval = overtime ? 4000 : (6000+Math.random()*4000); nextEventAt=elapsed+baseInterval/1000; }
+
+  function triggerEvent(){ if(eventActive) return; if(Math.random()<0.5){ startChargeEvent(); } else { startHuntEvent(); } }
+  function startChargeEvent(){ eventActive=true; eventType='charge'; huntFlashed=false; setEyes('charge'); setDialog(randomDialog(DIALOGUES.charge), true); eventEndAt=elapsed+2.5; reactionDeadline=elapsed+3; $.btnHide.disabled=false; $.btnFlash.disabled=true; $.btnWind.disabled=true; $.btnExtract.disabled=true; }
+  function startHuntEvent(){ eventActive=true; eventType='hunt'; huntFlashed=false; setEyes('hunt'); setDialog(randomDialog(DIALOGUES.hunt), true); eventEndAt=elapsed+2; reactionDeadline=elapsed+3; triggerScreenShake(); $.btnHide.disabled=true; $.btnFlash.disabled=false; $.btnWind.disabled=true; $.btnExtract.disabled=true; }
+
+  function endEvent(success){ eventActive=false; eventType=null; huntFlashed=false; if(success){ setEyes('neutral'); const d=randomDialog(DIALOGUES.neutral, lastNeutralDialog); lastNeutralDialog=d; setDialog(d); } else { setEyes('neutral'); } $.btnHide.disabled=false; $.btnHide.classList.remove('active'); $.btnFlash.disabled=true; $.btnWind.disabled=false; $.btnExtract.disabled=false; scheduleNextEvent(); }
+
+  let hideStart=0;
+  function onHideStart(){ if(eventActive && eventType==='charge' && !hiding){ if(recharging){ onRechargeEnd(); } hiding=true; hideStart=elapsed; $.btnHide.classList.add('active'); } }
+  function onHideEnd(){ if(hiding){ hiding=false; $.btnHide.classList.remove('active'); if(eventActive && eventType==='charge'){ const held=elapsed-hideStart; if(held>=1.65){ endEvent(true); } else { failEvent(); } } } }
+
+  let extractStart=0;
+  function onExtractStart(){ if(!eventActive && !hiding && !winding && extraction<100){ extracting=true; extractStart=elapsed; $.btnExtract.classList.add('active'); AudioEngine.playExtractStart(); } }
+  function onExtractEnd(){ if(extracting){ extracting=false; $.btnExtract.classList.remove('active'); AudioEngine.playExtractEnd(); } }
+
+  function onFlash(){
+    if(!eventActive){ failEvent('flash'); return; }
+    if(eventType==='hunt'){
+      // Verificar límite de flash por hora
+      if(flashCountThisHour >= MAX_FLASH_PER_HOUR){
+        failEvent('flashLimit'); return;
+      }
+      if(battery>=30){
+        flashCountThisHour++;
+        setFlashCounter();
+        huntFlashed=true;
+        battery-=30; setBattery(battery);
+        endEvent(true);
+      }else{
+        failEvent('battery'); return;
+      }
+    }else if(eventType==='charge'){
+      failEvent(); return;
+    }else{
+      failEvent('flash'); return; // Flasheó sin evento = muerte
+    }
+  }
+
+  let windStart=0;
+  function onWindStart(){ if(!winding && music<100){ winding=true; windStart=elapsed; $.btnWind.classList.add('active'); AudioEngine.playWind(); } }
+  function onWindEnd(){ if(winding){ winding=false; $.btnWind.classList.remove('active'); } }
+
+  function onRechargeStart(){ if(hiding || battery>=100) return; recharging=true; $.btnRecharge.classList.add('active'); rechargeInterval=setInterval(()=>{ AudioEngine.playRecharge(); }, 150); }
+  function onRechargeEnd(){ if(!recharging) return; recharging=false; $.btnRecharge.classList.remove('active'); if(rechargeInterval){ clearInterval(rechargeInterval); rechargeInterval=null; } }
+
+  function failEvent(reason='kifty'){
+    running=false; cancelAnimationFrame(animId);
+    AudioEngine.playJumpscare();
+    let msgs;
+    switch(reason){
+      case 'music': msgs=['la musica se detuvo...','el hermano llego...','el silencio fue tu fin...','no debiste olvidar la melodia...']; break;
+      case 'oxygen': msgs=['te quedaste sin aire...','kifty te encontró...','la oscuridad te reclama...']; break;
+      case 'flash': msgs=['no debiste flashear ahora...','kifty te vio...','el reflejo te delató...']; break;
+      case 'flashLimit': msgs=['TRES VECES... BASTA!','KIFTY ENLOQUECIÓ...','¡NO HAY PIEDAD!']; break;
+      case 'battery': msgs=['sin energia...','la linterna falló...','kifty te alcanzó...']; break;
+      case 'extraction': msgs=['la extracción falló...','kifty te atrapó...']; break;
+      default: msgs=['te encontre...','el juego termino...','no deberias haber mirado...','kifty te recuerda: él es mio...'];
+    }
+    $.gameoverText.textContent=msgs[Math.floor(Math.random()*msgs.length)];
+    $.gameoverOverlay.classList.add('show');
+  }
+
+  function updateResources(dt){
+    const overtimeMult = overtime ? 2.0 : 1.0;
+
+    if(hiding){
+      setOxygen(oxygen - 3.5*dt*overtimeMult); // Drena más rápido (era 2.24)
+    } else {
+      setOxygen(oxygen + 0.4*dt); // Recupera más lento (era 0.7)
+    }
+
+    if(recharging && !hiding){ setBattery(battery + 14*dt); } // Recarga manual rápida (14%/s)
+    else if(battery<100){ setBattery(battery + 0.15*dt); }   // Recarga pasiva lenta (era 0.3)
+
+    // Caja música: 100% → 0% en ~24s = 4.2%/s (×2 en overtime)
+    setMusic(music - 4.2*dt*overtimeMult);
+    // Dar cuerda: ~25%/s al mantener (≈15-18% por "clic" discreto)
+    if(winding){ setMusic(music + 25*dt); }
+
+    // Extracción: sube 0.75%/s al mantener, decay 0.25%/s al soltar (mínimo 0%)
+    if(extracting){
+      setExtraction(extraction + EXTRACTION_RATE*dt);
+    } else if(extraction > 0){
+      setExtraction(extraction - EXTRACTION_DECAY*dt);
+    }
+
+    // Botón recarga: desactivado si está escondido o batería llena
+    $.btnRecharge.disabled = hiding || battery >= 100;
+  }
+
+  function loop(ts){
+    if(!running) return;
+    const now = ts/1000;
+    elapsed = now - gameStartTime;
+
+    // Cambio de hora
+    const newHour = Math.floor(elapsed/HOUR_DURATION);
+    if(newHour!==currentHour && newHour<=6){
+      currentHour=newHour;
+      // Reset flash counter al cambiar de hora
+      if(newHour !== lastFlashHour){
+        flashCountThisHour = 0;
+        lastFlashHour = newHour;
+        setFlashCounter();
+      }
+      setTime();
+      if(currentHour===0 && !overtime){ setDialog(randomDialog(DIALOGUES.start)); }
+    }
+
+    // Verificar tiempo extra
+    if(elapsed >= OVERTIME_THRESHOLD && !overtime){
+      overtime = true;
+      $.kiftyContainer.classList.add('overtime');
+      $.hudTime.style.animation = 'overtimeBlink 0.8s ease-in-out infinite alternate';
+      setDialog(randomDialog(DIALOGUES.overtime), true);
+    }
+
+    // Victoria por extracción completa
+    if(extraction >= EXTRACTION_TARGET){
+      win(); return;
+    }
+
+    // Game over por tiempo solo si no hay overtime
+    if(!overtime && elapsed >= TOTAL_DURATION){
+      // Entrar en overtime en lugar de game over
+      overtime = true;
+      $.kiftyContainer.classList.add('overtime');
+      $.hudTime.style.animation = 'overtimeBlink 0.8s ease-in-out infinite alternate';
+      setDialog(randomDialog(DIALOGUES.overtime), true);
+    }
+
+    if(!eventActive && elapsed>=nextEventAt){ triggerEvent(); }
+
+    if(eventActive){
+      // Ventana de reacción
+      if(elapsed>=reactionDeadline && elapsed<eventEndAt){
+        if(eventType==='charge' && !hiding){ failEvent(); return; }
+        if(eventType==='hunt' && !huntFlashed){ failEvent(); return; }
+      }
+      // Evento terminó
+      if(elapsed>=eventEndAt){
+        if(eventType==='charge' && hiding){ endEvent(true); }
+        else if(eventType==='hunt'){
+          if(!huntFlashed){ failEvent(); return; }
+          endEvent(true);
+        }
+        else { endEvent(false); }
+      }
+    }
+
+    updateResources(1/60);
+    animId=requestAnimationFrame(loop);
+  }
+
+  function showGameOver(){ $.gameoverOverlay.classList.add('show'); }
+  function hideGameOver(){ $.gameoverOverlay.classList.remove('show'); }
+
+  function win(){
+    running=false; cancelAnimationFrame(animId);
+    AudioEngine.stopHum(); AudioEngine.stopBeeps(); AudioEngine.stopStatic(); AudioEngine.playVictory();
+    $.fnafScreen.style.display='none';
+    $.victoryOverlay.classList.add('show');
+
+    VFS.addPiece('OJO_DE_SPRING_YEKO', 'OJO DE SPRING YEKO', 1);
+    VFS.addLooseString('1995');
+
+    setTimeout(()=>{
+      $.victoryOverlay.classList.remove('show');
+      $.body.classList.remove('fnaf-mode');
+      $.wrap.style.display='flex';
+      $.input.focus();
+
+      print('', 'output');
+      printSystem('[EJECUCION TERMINADA: tnay.exe]');
+      print('>> Nuevo elemento añadido a memoria: [PIEZA: OJO DE SPRING YEKO]', 'success');
+      print('>> Cadena suelta detectada: 1995', 'success');
+      print('', 'output');
+    }, 3000);
+  }
+
+  function start(){
+    // Reset completo de todo el estado
+    gameStartTime = performance.now()/1000;
+    elapsed = 0; currentHour = 0; oxygen = 100; battery = 100; music = 100;
+    extraction = 0; flashCountThisHour = 0; lastFlashHour = -1; overtime = false;
+    hiding=false; winding=false; extracting=false; recharging=false; rechargeInterval=null; running=true;
+    eventActive=false; eventType=null; huntFlashed=false;
+
+    setTime(); setOxygen(100); setBattery(100); setMusic(100); setExtraction(0); setFlashCounter();
+    setEyes('neutral'); setDialog('...'); scheduleNextEvent();
+
+    $.kiftyContainer.classList.remove('overtime');
+    $.hudTime.style.animation = '';
+
+    $.btnHide.disabled=false; $.btnHide.classList.remove('active');
+    $.btnFlash.disabled=true; $.btnFlash.classList.remove('active');
+    $.btnWind.disabled=false; $.btnWind.classList.remove('active');
+    $.btnExtract.disabled=false; $.btnExtract.classList.remove('active');
+    $.btnRecharge.disabled=false; $.btnRecharge.classList.remove('active');
+
+    $.gameoverOverlay.classList.remove('show'); $.victoryOverlay.classList.remove('show');
+
+    AudioEngine.startHum(); AudioEngine.startBeeps(); AudioEngine.startStatic();
+    animId=requestAnimationFrame(loop);
+  }
+
+  function retry(){
+    running = false;
+    cancelAnimationFrame(animId);
+    AudioEngine.stopHum(); AudioEngine.stopBeeps(); AudioEngine.stopStatic();
+    $.gameoverOverlay.classList.remove('show');
+    start(); // start() ya hace reset completo
+  }
+
+  // Event listeners
+  $.btnHide.addEventListener('mousedown', onHideStart);
+  $.btnHide.addEventListener('touchstart', e=>{e.preventDefault();onHideStart();},{passive:false});
+  $.btnHide.addEventListener('mouseup', onHideEnd);
+  $.btnHide.addEventListener('mouseleave', onHideEnd);
+  $.btnHide.addEventListener('touchend', onHideEnd);
+  $.btnHide.addEventListener('touchcancel', onHideEnd);
+
+  $.btnFlash.addEventListener('click', onFlash);
+
+  $.btnWind.addEventListener('mousedown', onWindStart);
+  $.btnWind.addEventListener('touchstart', e=>{e.preventDefault();onWindStart();},{passive:false});
+  $.btnWind.addEventListener('mouseup', onWindEnd);
+  $.btnWind.addEventListener('mouseleave', onWindEnd);
+  $.btnWind.addEventListener('touchend', onWindEnd);
+  $.btnWind.addEventListener('touchcancel', onWindEnd);
+
+  $.btnExtract.addEventListener('mousedown', onExtractStart);
+  $.btnExtract.addEventListener('touchstart', e=>{e.preventDefault();onExtractStart();},{passive:false});
+  $.btnExtract.addEventListener('mouseup', onExtractEnd);
+  $.btnExtract.addEventListener('mouseleave', onExtractEnd);
+  $.btnExtract.addEventListener('touchend', onExtractEnd);
+  $.btnExtract.addEventListener('touchcancel', onExtractEnd);
+
+  $.btnRecharge.addEventListener('mousedown', onRechargeStart);
+  $.btnRecharge.addEventListener('touchstart', e=>{e.preventDefault();onRechargeStart();},{passive:false});
+  $.btnRecharge.addEventListener('mouseup', onRechargeEnd);
+  $.btnRecharge.addEventListener('mouseleave', onRechargeEnd);
+  $.btnRecharge.addEventListener('touchend', onRechargeEnd);
+  $.btnRecharge.addEventListener('touchcancel', onRechargeEnd);
+
+  $.btnRetry.addEventListener('click', retry);
+
+  return { start, retry };
+})();
+
+let introShown = false;
+function showIntro(onComplete){
+  $.introOverlay.classList.add('visible');
+  AudioEngine.playIntroChord();
+  setTimeout(()=>{
+    $.introOverlay.classList.remove('visible');
+    setTimeout(()=>{ $.introOverlay.style.display='none'; if(onComplete) onComplete(); }, 700);
+  }, 3500);
+}
+
+/* ============================================================
+   LANZAR FNAF
+   ============================================================ */
+function startFNAF(){
+  $.wrap.style.display='none';
+  $.body.classList.add('fnaf-mode');
+  $.fnafScreen.style.display='flex';
+  FNAF.start();
+}
+
+/* ============================================================
+   EVENTOS INPUT
+   ============================================================ */
+$.input.addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ const raw = $.input.value; const parsed = parseInput(raw); $.input.value = ''; if(parsed) executeCommand(parsed.cmd, parsed.args); }
+  if(e.key==='ArrowUp' || e.key==='ArrowDown') e.preventDefault();
+});
+$.input.focus(); document.addEventListener('click',()=>$.input.focus());
+
+/* ============================================================
+   INICIALIZACIÓN
+   ============================================================ */
+function init(){
+  VFS.init();
+  Particles.init();
+
+  print('', 'output');
+  print('Conexion establecida con nodo remoto...', 'system');
+
+  // Estado de memoria según piezas acumuladas
+  const pCount = VFS.state.pieces.length;
+  if (pCount === 1) printDream('[ESTADO DE MEMORIA: 1/4] Se detecta un eco residual en el sistema.');
+  else if (pCount === 2) print('[ESTADO DE MEMORIA: 2/4] Interferencia melódica detectada. El sistema comienza a soñar...', 'dream-rose');
+  else if (pCount === 3) print('[ESTADO DE MEMORIA: 3/4] Umbral alcanzado. Falta un último fragmento para abrir nexo_final.html.', 'dream-gold');
+
+  print('Esperando input...', 'dim');
+  print('', 'output');
+  print('Escriba "help" para comandos del sistema.', 'dim');
+  $.input.focus();
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+
+// Al regresar desde otra pestaña (botón Atrás), refrescar estado de fusión
+window.addEventListener('pageshow', () => { VFS.init(); });
+
+/* ============================================================
+   API GLOBAL
+   ============================================================ */
+window.CMD = { VFS, Commands, print, printError, printSuccess, printSystem, executeCommand, AudioEngine };
+</script>
+</body>
+</html>
