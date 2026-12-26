@@ -815,7 +815,7 @@ const FNAF = (() => {
   // Extracción de ojo
   let extraction=0;                    // 0-100
   const EXTRACTION_TARGET = 100;
-  const EXTRACTION_RATE = 0.75;        // 0.75%/seg → ~133 seg totales (~74% de la noche)
+  const EXTRACTION_RATE = 1.00;        // 0.75%/seg → ~133 seg totales (~74% de la noche)
   const EXTRACTION_DECAY = 0.25;       // 0.25%/seg retroceso al soltar
 
   // Límite flash por hora
@@ -978,7 +978,7 @@ const FNAF = (() => {
     else if(battery<100){ setBattery(battery + 0.15*dt); }   // Recarga pasiva lenta (era 0.3)
 
     // Caja música: 100% → 0% en ~24s = 4.2%/s (×2 en overtime)
-    setMusic(music - 4.2*dt*overtimeMult);
+    setMusic(music - 1.2*dt*overtimeMult);
     // Dar cuerda: ~25%/s al mantener (≈15-18% por "clic" discreto)
     if(winding){ setMusic(music + 25*dt); }
 
