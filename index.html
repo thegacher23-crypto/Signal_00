@@ -815,7 +815,7 @@ const FNAF = (() => {
   // Extracción de ojo
   let extraction=0;                    // 0-100
   const EXTRACTION_TARGET = 100;
-  const EXTRACTION_RATE = 5.55;        // 0.75%/seg → ~133 seg totales (~74% de la noche)
+  const EXTRACTION_RATE = 15.55;        // 0.75%/seg → ~133 seg totales (~74% de la noche)
   const EXTRACTION_DECAY = 0.25;       // 0.25%/seg retroceso al soltar
 
   // Límite flash por hora
@@ -902,7 +902,7 @@ const FNAF = (() => {
   function setDialog(text, glitch=false){ $.kiftyDialog.textContent=text; $.kiftyDialog.classList.toggle('glitch', glitch); }
   function randomDialog(arr, exclude){ let d; do{ d=arr[Math.floor(Math.random()*arr.length)]; } while(d===exclude && arr.length>1); return d; }
   function triggerScreenShake(){ $.body.classList.add('screen-shake'); setTimeout(()=>$.body.classList.remove('screen-shake'), 200); }
-  function scheduleNextEvent(){ const baseInterval = overtime ? 4000 : (6000+Math.random()*4000); nextEventAt=elapsed+baseInterval/1000; }
+  function scheduleNextEvent(){ const baseInterval = overtime ? 5000 : (8000+Math.random()*5000); nextEventAt=elapsed+baseInterval/1000; }
 
   function triggerEvent(){ if(eventActive) return; if(Math.random()<0.5){ startChargeEvent(); } else { startHuntEvent(); } }
   function startChargeEvent(){ eventActive=true; eventType='charge'; huntFlashed=false; setEyes('charge'); setDialog(randomDialog(DIALOGUES.charge), true); eventEndAt=elapsed+2.5; reactionDeadline=elapsed+3; $.btnHide.disabled=false; $.btnFlash.disabled=true; $.btnWind.disabled=true; $.btnExtract.disabled=true; }
